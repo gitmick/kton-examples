@@ -181,10 +181,10 @@ cp "$W/pub/objects/scope/${PUB#sha256:}.nekton.jsonl" "$HERE/records/journal.nek
 cp "$W/rev/objects/scope/${REV#sha256:}.nekton.jsonl" "$HERE/records/review.nekton.jsonl"
 cd "$HERE"
 CHECK_IN=(records/foton.json records/journal.nekton.jsonl records/review.nekton.jsonl)
-./check.sh trust "${CHECK_IN[@]}" > review/verdict.csv
+./check.sh trust trust/editor.pub "${CHECK_IN[@]}" > review/verdict.csv
 sed 's/^/  /' review/verdict.csv
 tr -d '\r' < review/verdict.csv | grep -q ',yes$' || { echo "the review check did not say yes" >&2; exit 1; }
-./check.sh trust "${CHECK_IN[@]}" > "$W/rederived.csv"
+./check.sh trust trust/editor.pub "${CHECK_IN[@]}" > "$W/rederived.csv"
 echo -n "  re-derived: "; plankton reproduces "$(plankton hash review/verdict.csv)" "$(plankton hash "$W/rederived.csv")" | head -1
 cp "$HERE/verdict.R" review/verdict.R
 (cd review && Rscript verdict.R verdict.csv verdict.svg >/dev/null)
@@ -194,7 +194,7 @@ ins=(); for f in check.sh four-eyes.rq; do ins+=(--in "$f" --located "$(loc "$f"
 for f in "${CHECK_IN[@]}"; do ins+=(--in "$f" --located "$(rloc "$f" "$f")"); done
 for f in trust/*.pub; do ins+=(--in "$f" --located "$(loc "$f" "$f")"); done
 CHECKF=$(plankton author --registry "$P" --add --sign "$(K editor)" --print-id \
-  --cmd "./check.sh trust ${CHECK_IN[*]}   (oxigraph 0.5.12, ${OXIGRAPH##*@})" "${ins[@]}" \
+  --cmd "./check.sh trust trust/editor.pub ${CHECK_IN[*]}   (oxigraph 0.5.12, ${OXIGRAPH##*@})" "${ins[@]}" \
   --out review/verdict.csv --located "$(loc review/verdict.csv review/verdict.csv)" 2>/dev/null)
 VF=$(plankton author --print-id --registry "$P" --add --sign "$(K editor)" \
   --cmd "Rscript verdict.R verdict.csv verdict.svg" \

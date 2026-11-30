@@ -92,6 +92,7 @@ import { termsFromUnion } from "../../core/terms.js";
 import { mountCompass } from "./compass.js";
 import { binding } from "./binding-kton.js";
 import { readState, writeState, linkTo, regUrls, modeFromDepth, depthFromMode } from "../../core/viewstate.js";
+import { recordsFromText } from "../../core/registry.js";
 import { hostBridge } from "../../core/host.js";
 import { wantsV3, leafBridge } from "../../core/leaf.js";
 import { indexGraph } from "../../core/nav.js";
@@ -178,8 +179,18 @@ async function load(src) {
       if (!u) return fallback;
       try { const r = await fetch(u); return r.ok ? await r.text() : fallback; } catch { return fallback; }
     };
+    // several sources (a comma list), each a union.json or a scope's .nekton.jsonl: read each in its own
+    // shape and splice them by record id, as the graph does
+    const unionOf = async (spec) => {
+      const urls = String(spec || "").split(",").map((u) => u.trim()).filter(Boolean);
+      if (urls.length === 1 && !/\.jsonl$/.test(urls[0])) return grab(urls[0], null);
+      const seen = new Set(), recs = [];
+      for (const u of urls) for (const r of recordsFromText(await grab(u, "")).records) {
+        const id = r.fotonId || r.claimId; if (id && !seen.has(id)) { seen.add(id); recs.push(r); } }
+      return recs.length ? JSON.stringify(recs) : null;
+    };
     const [union, keys, names] = reg.texts ? [reg.texts.union, reg.texts.keys, reg.texts.names]   // handed over (v3)
-      : await Promise.all([grab(reg.union, null), grab(reg.keys, "{}"), grab(reg.names, "{}")]);
+      : await Promise.all([unionOf(reg.union), grab(reg.keys, "{}"), grab(reg.names, "{}")]);
     if (!union) throw new Error(`kein union.json unter ${reg.union}`);
     // the source is now addressable, at this depth or any other - unless the host handed it over
     VS = writeState(reg.texts ? { sketch: SKETCH } : { ...reg, sketch: SKETCH });
