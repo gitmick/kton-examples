@@ -362,7 +362,7 @@ export function ktonOps({ load, openCorpus, buildGraph, openVerticle, prefix = "
               graph: { type: "string", description: "repository path of a pre-built graph.json; omit for the default corpus" } } } });
     }
 
-    // No ingest here, on purpose (MH 18.11., core round). A page can SEAL a record - plktSealClaim and
+    // No ingest here, on purpose. A page can SEAL a record - plktSealClaim and
     // plktSealFoton, the key never leaving WebCrypto - but storing it is the store's business: its lock,
     // its format marker, which scope file a claim belongs to. A `kton:add` that wrote files itself
     // stood here; it put every claim, scoped or not, into the unscoped nekton and bypassed all three.

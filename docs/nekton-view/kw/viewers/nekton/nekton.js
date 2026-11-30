@@ -12,11 +12,13 @@
  *   ?graph= ?compass=  where the two other viewers live (default: next door in this kit)
  *
  * What counts as verified is the kernel's verdict over all the sources together (the wasm graph),
- * never the record's own say-so - the same rule the lens and the graph follow.
+ * against the keys of ?keys=, never the record's own say-so - the same rule the lens and the graph
+ * follow. A claim's id is recomputed from its bytes (sha256 of the signed payload); a record whose
+ * claimId does not match is dropped and counted. A chain, its head, "intact" and "sealed" are built
+ * only from statements whose signature verifies; a signer is named only from a verified signature.
  */
 import { loadKton } from "../../runtime/kton.js";
 import { recordsFromText } from "../../core/registry.js";
-import { readSubnekton } from "../../core/chain.js";
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -46,6 +48,7 @@ function decode(rec) {
     try { return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(rec.envelope.payload), (c) => c.charCodeAt(0)))); } catch { return null; }
 }
 async function text(u) { const r = await fetch(u); if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.text(); }
+const b64bytes = (b) => Uint8Array.from(atob(b), (c) => c.charCodeAt(0));
 async function sha256(buf) { return [...new Uint8Array(await crypto.subtle.digest("SHA-256", buf))].map((b) => b.toString(16).padStart(2, "0")).join(""); }
 
 /* ---------- reading ---------- */
@@ -55,15 +58,19 @@ const W = { scopes: [], groups: [], byId: new Map(), keys: {}, names: {}, nodes:
 async function read() {
     if (!SRC.length) throw new Error("no sources: name the scopes' .nekton.jsonl files with ?src=");
     [W.keys, W.names] = await Promise.all([KEYS_URL, NAMES_URL].map(async (u) => { try { return u ? JSON.parse(await text(u)) : {}; } catch { return {}; } }));
-    const all = [], seen = new Set();
+    const all = [], seen = new Set(), sources = [];
     for (const url of SRC) {
         let recs; try { recs = recordsFromText(await text(url)).records; } catch (e) { W.groups.push({ id: "missing-" + W.groups.length, kind: "missing", src: url, stmts: [], err: String(e.message || e) }); continue; }
-        for (const r of recs) { const id = r.claimId || r.fotonId; if (id && !seen.has(id)) { seen.add(id); all.push(r); } }
-        const stmts = recs.map((rec) => ({ rec, id: bare(rec.claimId || rec.fotonId), foton: !!rec.fotonId, st: decode(rec), src: url })).filter((s) => s.st);
-        const seed = stmts.find((s) => s.st.predicateType === SCOPE_V0 && s.st.predicate && s.st.predicate.genesis);
-        if (seed) W.scopes.push(scopeOf(seed, stmts, recs, url));
-        else if (stmts.some((s) => !s.foton)) W.groups.push({ id: "unscoped-" + W.groups.filter((g) => g.kind === "unscoped").length, kind: "unscoped", name: "unscoped", src: url,
-            stmts: stmts.filter((s) => !s.foton).sort((a, b) => String(a.st.predicate.when || "").localeCompare(String(b.st.predicate.when || ""))) });
+        // a claim's id is the sha256 of its signed payload: a record that says otherwise is not read at all
+        const kept = []; let dropped = 0;
+        for (const rec of recs) {
+            if (rec.fotonId) { kept.push(rec); continue; }   // a foton only names hashes here; it is never on a chain
+            let id = ""; try { id = await sha256(b64bytes(rec.envelope.payload)); } catch { /* no payload */ }
+            if (id && id === bare(rec.claimId)) kept.push(rec); else dropped++;
+        }
+        for (const r of kept) { const id = r.claimId || r.fotonId; if (id && !seen.has(id)) { seen.add(id); all.push(r); } }
+        const stmts = kept.map((rec) => ({ rec, id: bare(rec.claimId || rec.fotonId), foton: !!rec.fotonId, st: decode(rec), src: url })).filter((s) => s.st);
+        sources.push({ url, stmts, dropped });
         for (const s of stmts) {
             if (!W.byId.has(s.id)) W.byId.set(s.id, s);
             if (s.foton) W.fotons.set(s.id, s);
@@ -71,36 +78,49 @@ async function read() {
                 if (s.foton && ref.name && ref.digest && ref.digest.sha256) W.fileName.set(bare(ref.digest.sha256), ref.name);
         }
     }
-    for (const s of W.scopes) for (const x of s.stmts) x.home = s;
-    for (const g of W.groups) for (const x of g.stmts) x.home = g;
     for (const u of FILES) { try { W.fileName.set(await sha256(await (await fetch(u)).arrayBuffer()), decodeURIComponent(u.split("/").pop())); } catch { /* a file we cannot reach names nothing */ } }
 
     // the kernel's verdict over everything at once: a claim verifies or it does not
     const kton = await loadKton();
-    const g = kton.buildGraph(JSON.stringify(all), W.keys, W.names);
-    for (const n of g.nodes) W.nodes.set(n.id, n);
+    const g = all.length ? kton.buildGraph(JSON.stringify(all), W.keys, W.names) : null;
+    for (const n of (g && Array.isArray(g.nodes) ? g.nodes : [])) W.nodes.set(n.id, n);
+    // now that the kernel has said what verifies, read each source as a scope or as unscoped claims
+    for (const { url, stmts, dropped } of sources) {
+        const seed = stmts.find((s) => s.st.predicateType === SCOPE_V0 && s.st.predicate && s.st.predicate.genesis);
+        if (seed) W.scopes.push(scopeOf(seed, stmts, dropped, url));
+        else if (stmts.some((s) => !s.foton) || dropped) W.groups.push({ id: "unscoped-" + W.groups.filter((g) => g.kind === "unscoped").length, kind: "unscoped", name: "unscoped", src: url, dropped,
+            stmts: stmts.filter((s) => !s.foton).sort((a, b) => String(a.st.predicate.when || "").localeCompare(String(b.st.predicate.when || ""))) });
+    }
+    for (const s of W.scopes) for (const x of s.stmts) x.home = s;
+    for (const g of W.groups) for (const x of g.stmts) x.home = g;
     // colours in the graph viewer's order: the published names sorted, then whoever else signed
     const named = [...new Set(Object.values(W.names))].sort();
-    const signers = [...new Set([...W.byId.values()].map(signer))];
+    const signers = [...new Set([...W.byId.values()].map(signer))].filter((p) => p !== "unverified");
     [...named, ...signers.filter((p) => !named.includes(p))].forEach((p, i) => { W.colour[p] = `var(${PAL[i % PAL.length]})`; });
     relate();
 }
 
-function scopeOf(seed, stmts, recs, src) {
-    const sub = readSubnekton(recs);
-    // the chain in its signed order: seed, then whatever names the previous one as `prev`
-    const next = new Map();
-    for (const s of stmts) { const p = bare(s.st.predicate && s.st.predicate.prev); if (p && !next.has(p)) next.set(p, s); }
-    const chain = [seed], on = new Set([seed.id]);
-    for (let at = seed; next.has(at.id) && !on.has(next.get(at.id).id);) { at = next.get(at.id); chain.push(at); on.add(at.id); }
-    const off = stmts.filter((s) => !on.has(s.id));
-    return { id: seed.id, kind: "scope", name: seed.st.predicate.scope || short(seed.id), src, stmts, chain, off, sub,
+function scopeOf(seed, stmts, dropped, src) {
+    // the chain is what VERIFIED statements prove: seed, then whatever verified names the previous one as `prev`
+    const claims = stmts.filter((s) => !s.foton), ok = claims.filter(verified), bad = claims.filter((s) => !verified(s));
+    const next = new Map(), byPrev = new Map();
+    for (const s of ok) { const p = bare(s.st.predicate && s.st.predicate.prev); if (!p) continue; byPrev.set(p, (byPrev.get(p) || 0) + 1); if (!next.has(p)) next.set(p, s); }
+    const forks = [...byPrev].filter(([, n]) => n > 1).length;
+    const chain = verified(seed) ? [seed] : [], on = new Set(chain.map((x) => x.id));
+    for (let at = chain[0]; at && next.has(at.id) && !on.has(next.get(at.id).id);) { at = next.get(at.id); chain.push(at); on.add(at.id); }
+    const off = ok.filter((s) => !on.has(s.id));
+    const head = chain.length ? chain[chain.length - 1].id : "";
+    const intact = chain.length > 0 && !bad.length && !off.length && !forks && !dropped;
+    return { id: seed.id, kind: "scope", name: seed.st.predicate.scope || short(seed.id), src, stmts: claims, chain, off, bad, dropped,
+             sub: { head, intact, forks }, owner: signerKey(seed),
              parent: bare(seed.st.predicate.parent && (seed.st.predicate.parent.hash || seed.st.predicate.parent)), kids: [], about: [] };
 }
 
 const node = (id) => W.nodes.get(bare(id).slice(0, 32));
 const verified = (s) => !!(node(s.id) || {}).verified;
-function signer(s) { const n = node(s.id); return (n && n.participant) || (s.st.predicate && s.st.predicate.by) || "?"; }
+function signer(s) { const n = node(s.id); return n && n.verified ? (n.participant || "?") : "unverified"; }
+/** The key that signed it, by keyid, as the kernel verified it ("" if it does not verify). Names are labels; keys decide. */
+function signerKey(s) { const n = node(s.id); return n && n.verified ? String(n.signer || "") : ""; }
 const pred = (s) => s.st.predicateType === SCOPE_V0 ? "seed" : lastSeg(s.st.predicate && s.st.predicate.predicate && s.st.predicate.predicate.uri) || "claim";
 const subjects = (s) => (s.st.subject || []).map((x) => x.uri ? { uri: x.uri } : { hash: bare(x.digest && x.digest.sha256) });
 const scopeById = (id) => W.scopes.find((s) => s.id === bare(id));
@@ -108,11 +128,14 @@ const scopeById = (id) => W.scopes.find((s) => s.id === bare(id));
 /** What a parent says about its children (anchors, seals), and which other sources a scope's claims are about. */
 function relate() {
     for (const s of W.scopes) { const p = scopeById(s.parent); if (p) p.kids.push(s); }
-    for (const home of [...W.scopes, ...W.groups]) for (const x of home.stmts) {
+    // a parent's anchor or seal about a child counts only if it is on the parent's verified chain, names the
+    // parent as its signed scope, and is signed by whoever signed the parent's seed
+    for (const home of W.scopes) for (const x of home.chain) {
         const k = pred(x);
+        if (!home.owner || bare(x.st.predicate && x.st.predicate.scope) !== home.id || signerKey(x) !== home.owner) continue;
         for (const sj of subjects(x)) {
             const child = sj.hash && scopeById(sj.hash);
-            if (child && child !== home && (k === "closed" || k === "review-initialised")) {
+            if (child && child !== home && child.parent === home.id && (k === "closed" || k === "review-initialised")) {
                 (child.about).push({ kind: k, claim: x, in: home, names: bare(x.st.predicate.object && x.st.predicate.object.hash) });
             }
         }
@@ -122,10 +145,11 @@ function relate() {
 /** A seal is a `closed` claim in the parent naming the child's head. */
 function sealOf(s) {
     const seals = s.about.filter((a) => a.kind === "closed");
-    if (!seals.length) return { tier: "open", text: "open: no seal for it in the loaded scopes" };
+    if (!seals.length) return { tier: "open", text: "not sealed: it can still take statements (no seal for it in the loaded scopes)" };
     const a = seals[seals.length - 1], i = s.chain.findIndex((x) => x.id === a.names);
     if (!verified(a.claim)) return { tier: "bad", a, text: "a seal is there, but its signature does not verify" };
-    if (a.names === s.sub.head && !s.sub.provisional) return { tier: "sealed", a, text: `sealed in «${a.in.name}»: the head it names is this chain's head` };
+    if (a.names === s.sub.head && s.sub.intact) return { tier: "sealed", a, text: `sealed in «${a.in.name}»: the head it names is this chain's head` };
+    if (a.names === s.sub.head) return { tier: "bad", a, text: `the seal in «${a.in.name}» names this head, but the chain is not intact` };
     if (i >= 0) return { tier: "partial", a, text: `sealed in «${a.in.name}» at #${i}; ${s.chain.length - 1 - i} statement(s) came after the seal` };
     return { tier: "bad", a, text: `the seal in «${a.in.name}» names ${short(a.names)}, which this copy of the chain does not reach` };
 }
@@ -133,6 +157,9 @@ function sealOf(s) {
 /* ---------- naming things ---------- */
 
 const dot = (name) => `<span class="dot" style="background:${W.colour[name] || "var(--faint)"}" title="${esc(name)}"></span>`;
+const named = (name) => `${dot(name)} ${esc(name)}`;                    // the colour alone does not say who
+/** What a predicate means, for the ones whose name does not say it. */
+const GLOSS = { closed: "the seal", registers: "the root lists its child", "review-initialised": "the rule anchor" };
 const AGENT = /kton\.dev\/agent\/([0-9a-f]+)/;
 
 /** A subject or object, said as plainly as the sources allow. `link` makes in-page jumps. */
@@ -141,7 +168,7 @@ function say(ref, link = true) {
     if (ref.value !== undefined) return `<span class="val">«${esc(clip(ref.value, 160))}»</span>`;
     if (ref.uri) {
         const m = String(ref.uri).match(AGENT);
-        if (m) { const nm = W.names[m[1]] || ""; return `${nm ? dot(nm) : ""} <span class="ref mono" title="${esc(ref.uri)}">key ${esc(m[1].slice(0, 8))}</span>`; }
+        if (m) { const nm = W.names[m[1]] || ""; return `${nm ? named(nm) + " " : ""}<span class="ref mono" title="${esc(ref.uri)}">${nm ? "(key " + esc(m[1].slice(0, 8)) + ")" : "key " + esc(m[1].slice(0, 8))}</span>`; }
         return `<span class="ref" title="${esc(ref.uri)}">${esc(lastSeg(ref.uri))}</span>`;
     }
     const h = bare(ref.hash);
@@ -153,7 +180,7 @@ function say(ref, link = true) {
         const v = x.st.predicate && x.st.predicate.object && x.st.predicate.object.value;
         const where = x.home ? (x.home.kind === "scope" ? `#${x.home.chain.indexOf(x)} in «${x.home.name}»` : "unscoped") : "";
         const head = W.scopes.find((s) => s.sub.head === h);
-        const t = `${esc(pred(x))} ${dot(signer(x))}${v != null ? " " + `<span class="val">«${esc(clip(v, 70))}»</span>` : ""}`;
+        const t = `${esc(pred(x))} ${named(signer(x))}${v != null ? " " + `<span class="val">«${esc(clip(v, 70))}»</span>` : ""}`;
         return (link ? `<a class="ref" data-go="${esc(x.home ? x.home.id : "")}" data-hl="${h}">` : "<span>") + `claim ${t}` + (link ? "</a>" : "</span>") +
             ` <span class="meta">${esc(where)}${head ? ` · the head of «${esc(head.name)}»` : ""}</span>`;
     }
@@ -185,13 +212,19 @@ function overview() {
     const lines = (s) => {
         const L = [];
         if (s.kind === "scope") {
-            L.push({ t: `${s.stmts.length} statements · head ${short(s.sub.head || s.sub.tail)}`, c: "dimt" });
-            L.push(s.sub.intact ? { t: "chain intact, seed to head ✓", c: "okt" } : { t: `chain: ${s.sub.gaps.length} gap(s), ${s.sub.forks.length} fork(s)`, c: "badt" });
-            if (s.parent) { const z = sealOf(s); L.push({ t: z.tier === "sealed" ? "sealed in the parent ✓" : z.tier === "open" ? "open (no seal yet)" : z.text, c: z.tier === "sealed" ? "okt" : z.tier === "open" ? "dimt" : "badt" }); }
+            L.push({ t: `${s.chain.length} verified on the chain · head ${s.sub.head ? short(s.sub.head) : "-"}`, c: "dimt" });
+            L.push(s.sub.intact ? { t: "chain intact, seed to head ✓", c: "okt" } : { t: "chain not intact", c: "badt" });
+            if (s.bad.length) L.push({ t: `✗ ${s.bad.length} do not verify`, c: "badt" });
+            if (s.dropped) L.push({ t: `✗ ${s.dropped} dropped: id is not its content`, c: "badt" });
+            if (s.off.length || s.sub.forks) L.push({ t: `✗ ${s.off.length} off the chain${s.sub.forks ? `, ${s.sub.forks} fork(s)` : ""}`, c: "badt" });
+            if (s.parent) { const z = sealOf(s); L.push({ t: z.tier === "sealed" ? "sealed in the parent ✓" : z.tier === "open" ? "not sealed: can take statements" : z.text, c: z.tier === "sealed" ? "okt" : z.tier === "open" ? "dimt" : "badt" }); }
             for (const k of s.kids) for (const a of k.about.filter((a) => a.in === s))
                 L.push({ t: (a.kind === "closed" ? "■ seals «" : "⚑ anchors the rule of «") + k.name + "»" + (a.kind === "closed" && sealOf(k).tier === "sealed" ? " ✓" : ""), c: "" });
         } else if (s.kind === "unscoped") {
             L.push({ t: `${s.stmts.length} claims, each on its own (no chain)`, c: "dimt" });
+            const nb = s.stmts.filter((x) => !verified(x)).length;
+            if (nb) L.push({ t: `✗ ${nb} do not verify`, c: "badt" });
+            if (s.dropped) L.push({ t: `✗ ${s.dropped} dropped: id is not its content`, c: "badt" });
         } else L.push({ t: "not loaded", c: "badt" });
         return L;
     };
@@ -229,11 +262,11 @@ function overview() {
         return `<path d="M${x1},${y1} C${x1},${my} ${x2},${my} ${x2},${y2}" fill="none" stroke="var(--${cls === "okt" ? "ok" : "line"})" stroke-width="2" ${dashed ? 'stroke-dasharray="5 5"' : ""} marker-end="url(#ah)"/>` +
             (label ? `<g><rect x="${lx - label.length * 3.6 - 8}" y="${ly - 11}" width="${label.length * 7.2 + 16}" height="22" rx="11" fill="var(--panel2)" stroke="var(--line)"/><text x="${lx}" y="${ly + 4}" text-anchor="middle" font-size="12" class="${cls || ""}">${esc(label)}</text></g>` : "");
     };
-    for (const s of all) for (const k of (s.kids || [])) { const z = sealOf(k); items.push(edge(s, k, z.tier === "sealed" ? "sealed ✓" : z.tier === "open" ? "open" : "seal ⚠", z.tier === "sealed" ? "okt" : z.tier === "open" ? "dimt" : "badt")); }
+    for (const s of all) for (const k of (s.kids || [])) { const z = sealOf(k); items.push(edge(s, k, z.tier === "sealed" ? "sealed ✓" : z.tier === "open" ? "" : "seal ⚠", z.tier === "sealed" ? "okt" : z.tier === "open" ? "dimt" : "badt")); }
     // a scope whose claims are about claims held elsewhere - a review of the llm's texts, by claim id
     for (const s of W.scopes) {
         const to = new Map();
-        for (const x of s.stmts) for (const sj of subjects(x)) { const y = sj.hash && W.byId.get(sj.hash); if (y && y.home && y.home !== s && y.home.kind === "unscoped" && !y.foton) to.set(y.home, (to.get(y.home) || new Set()).add(y.id)); }
+        for (const x of s.stmts) for (const sj of subjects(x)) { const y = sj.hash && W.byId.get(sj.hash); if (y && y.home && y.home !== s && !y.foton && (y.home.kind === "unscoped" || (y.home.kind === "scope" && y.home.id !== s.parent && !s.kids.includes(y.home)))) to.set(y.home, (to.get(y.home) || new Set()).add(y.id)); }
         for (const [g, ids] of to) {
             const A = at(s), B = at(g), x1 = A.x + BW, y1 = A.y + 30, x2 = B.x + BW / 2, y2 = B.y + B.h, k = pred(s.stmts.find((x) => subjects(x).some((sj) => ids.has(sj.hash)))), lbl = `${k === "reviewed" ? "reviews" : k} ${ids.size} of its claims`;
             items.push(`<path d="M${x1},${y1} C${x2},${y1} ${x2},${y1} ${x2},${y2}" fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-dasharray="4 4" marker-end="url(#ah2)"/>` +
@@ -249,7 +282,7 @@ function overview() {
             `<text x="${A.x + BW - 12}" y="${A.y + 24}" font-size="11" text-anchor="end" class="dimt">${s.kind === "scope" ? (s.parent ? "scope" : "root scope") : s.kind === "unscoped" ? "nekton" : ""}</text>` +
             dots + L.map((l, i) => `<text x="${A.x + 14}" y="${A.y + 76 + i * LH}" font-size="12.5" class="${l.c}">${esc(clip(l.t, 40))}</text>`).join("") + `</g>`);
     }
-    $("#ov").innerHTML = `<p class="lede">Every scope is a short chain of its own, opened by its seed and signed statement by statement. A child scope hangs under the parent its seed names; what the parent says about it (the rule it anchors, the head it seals) is listed in the parent. Click a scope to read its chain.</p>` +
+    $("#ov").innerHTML = `<p class="lede">A scope holds one piece of work in order: who said what, signed, each statement naming the one before. Every scope is a short chain of its own, opened by its seed. A child scope hangs under the parent its seed names; what the parent says about it (the rule it anchors, the head it seals) is listed in the parent. To seal a child, the parent signs the child's head: everything up to that head is fixed, and anything added later shows as after the seal. Click a scope to read its chain.</p>` +
         `<svg viewBox="0 0 ${width} ${H}" style="max-width:${Math.round(width * 1.3)}px" role="img" aria-label="the scopes and their hierarchy">` +
         `<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="var(--faint)"/></marker>` +
         `<marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="var(--accent)"/></marker></defs>` +
@@ -260,14 +293,14 @@ function overview() {
 
 function oneScope(s, hl) {
     const isScope = s.kind === "scope";
-    const rows = isScope ? [...s.chain, ...s.off] : s.stmts;
+    const rows = isScope ? [...s.chain, ...s.off, ...s.bad] : s.stmts;
     const parent = isScope && scopeById(s.parent);
     const z = isScope && s.parent ? sealOf(s) : null;
     let html = `<div class="card"><h2>${esc(isScope ? s.name : "unscoped claims")}</h2>`;
     if (isScope) {
         html += `<div class="kv">scope <code title="sha256:${s.id}">sha256:${short(s.id)}</code>${s.parent ? ` · child of ${parent ? `<a class="ref" data-go="${parent.id}" style="color:var(--accent);cursor:pointer">«${esc(parent.name)}»</a>` : `<code>${short(s.parent)}</code> (not loaded)`}` : " · a root scope"}${s.kids.length ? ` · parent of ${s.kids.map((k) => `<a class="ref" data-go="${k.id}" style="color:var(--accent);cursor:pointer">«${esc(k.name)}»</a>`).join(", ")}` : ""}</div>`;
-        html += `<div class="kv">chain: <b>${s.chain.length}</b> statements from the seed to the head <code>${short(s.sub.head || s.sub.tail)}</code> ${s.sub.intact ? '<span class="ok">✓ intact: no gap, no fork</span>' : `<span class="bad">${s.sub.gaps.length} gap(s), ${s.sub.forks.length} fork(s), ${s.off.length} off the chain</span>`}</div>`;
-        if (z) html += `<div class="kv">${z.tier === "sealed" ? '<span class="ok">■ ' : z.tier === "open" ? "<span>" : '<span class="bad">'}${esc(z.text)}</span>${z.a ? ` (claim <a class="ref" data-go="${z.a.in.id}" data-hl="${z.a.claim.id}" style="color:var(--accent);cursor:pointer">${short(z.a.claim.id)}</a>, signed by ${dot(signer(z.a.claim))})` : ""}</div>`;
+        html += `<div class="kv">chain: <b>${s.chain.length}</b> statements from the seed to the head <code>${s.sub.head ? short(s.sub.head) : "-"}</code> ${s.sub.intact ? '<span class="ok">✓ intact: every statement verifies and is on the chain, no fork</span>' : `<span class="bad">not intact: ${[s.bad.length && `${s.bad.length} do not verify`, s.dropped && `${s.dropped} dropped (id is not its content)`, s.off.length && `${s.off.length} off the chain`, s.sub.forks && `${s.sub.forks} fork(s)`, !s.chain.length && "the seed does not verify"].filter(Boolean).join(", ")}</span>`}</div>`;
+        if (z) html += `<div class="kv">${z.tier === "sealed" ? '<span class="ok">■ ' : z.tier === "open" ? "<span>" : '<span class="bad">'}${esc(z.text)}</span>${z.a ? ` (claim <a class="ref" data-go="${z.a.in.id}" data-hl="${z.a.claim.id}" style="color:var(--accent);cursor:pointer">${short(z.a.claim.id)}</a>, signed by ${named(signer(z.a.claim))})` : ""}</div>`;
     } else html += `<div class="kv">${s.stmts.length} claims outside any scope: each stands on its own signature, with no chain and no seal.</div>`;
     html += `<div class="kv mono" style="color:var(--dim)">${esc(decodeURIComponent(s.src.split("/").slice(-3).join("/")))}</div>`;
     if (isScope) html += `<div class="acts"><a class="btn" href="${esc(viewerLink(GRAPH, s.id))}" target="_blank">open in the graph ↗</a><a class="btn" href="${esc(viewerLink(COMPASS, s.id))}" target="_blank">open in the compass ↗</a></div>`;
@@ -288,7 +321,7 @@ function oneScope(s, hl) {
                 (p.foton ? `<div class="tri"><span class="lbl">under review</span>${say({ hash: p.foton })}</div>` : "");
         }
         html += `<li id="c-${x.id}" class="${x.id === hl ? "hl" : ""}"><span class="n" style="background:${W.colour[who] || "var(--faint)"}" title="${esc(who)}">${isScope ? (i === 0 ? "S" : off ? "?" : i) : i + 1}</span>` +
-            `<div class="body"><span class="pred">${esc(k)}</span><span class="tick ${ok ? "ok" : "bad"}">${ok ? "✓ signature verifies" : "✗ does not verify"}</span>${off ? ' <span class="bad">· not on the chain</span>' : ""}${tri}` +
+            `<div class="body"><span class="pred">${esc(k)}${GLOSS[k] ? ` <span style="color:var(--dim);font-weight:400">(${esc(GLOSS[k])})</span>` : ""}</span><span class="tick ${ok ? "ok" : "bad"}">${ok ? "✓ signature verifies" : "✗ does not verify"}</span>${off ? ' <span class="bad">· not on the chain</span>' : ""}${tri}` +
             `<div class="meta mono">claim ${short(x.id)}${p.when ? " · " + esc(p.when) : ""}</div></div>` +
             `<div class="side"><a href="${esc(viewerLink(GRAPH, x.id))}" target="_blank">graph ↗</a><a href="${esc(viewerLink(COMPASS, x.id))}" target="_blank">compass ↗</a></div></li>`;
     });
@@ -307,7 +340,7 @@ function review(s) {
     if (anchor) {
         const ai = s.chain.indexOf(anchor), first = reviews.length ? s.chain.indexOf(reviews[0]) : -1;
         const up = s.about.find((a) => a.kind === "review-initialised");
-        h += `<div class="kv">${dot(signer(anchor))} anchored the rule ${say({ hash: anchor.st.predicate.object && anchor.st.predicate.object.hash })} at #${ai}` +
+        h += `<div class="kv">${named(signer(anchor))} anchored the rule ${say({ hash: anchor.st.predicate.object && anchor.st.predicate.object.hash })} at #${ai}` +
             (first > ai ? ` <span class="ok">✓ before the first review (#${first})</span>` : first >= 0 ? ` <span class="bad">after a review was already given</span>` : "") + `</div>`;
         if (anchor.st.predicate.foton) h += `<div class="kv">under review: ${say({ hash: anchor.st.predicate.foton })}</div>`;
         h += `<div class="kv">${up ? (up.names === anchor.id ? `<span class="ok">✓</span> the parent «${esc(up.in.name)}» names this anchor (claim ${short(up.claim.id)})` : `<span class="bad">the parent «${esc(up.in.name)}» names another anchor (${short(up.names)})</span>`) : "the anchor is not named in a loaded parent"}</div>`;
@@ -319,7 +352,7 @@ function review(s) {
             const x = r[r.length - 1], v = x.st.predicate.object && x.st.predicate.object.value;
             return `<td class="c"><a class="ref" data-hl="${x.id}" data-go="${s.id}" style="cursor:pointer;color:${v === "approve" ? "var(--ok)" : "var(--bad)"}" title="claim ${short(x.id)}">${esc(v || "?")}${verified(x) ? " ✓" : " ✗"}</a></td>`; };
         h += `<div class="kv" style="margin-top:8px">The deliveries: what each reviewer signed, item by item. An item is named by its hash, so a text that changes later is a new claim that no approval covers.</div>`;
-        h += `<table class="dl"><tr><th>item</th>${who.map((w) => `<th>${dot(w)}</th>`).join("")}</tr>` +
+        h += `<table class="dl"><tr><th>item</th>${who.map((w) => `<th>${named(w)}</th>`).join("")}</tr>` +
             items.map((it) => `<tr><td>${say({ hash: it })}</td>${who.map((w) => cell(it, w)).join("")}</tr>`).join("") + `</table>`;
     }
     return h + `</div>`;
@@ -330,7 +363,10 @@ function review(s) {
 function keyrow() {
     const present = [...new Set([...W.byId.values()].filter((x) => !x.foton).map(signer))];
     const order = Object.keys(W.colour).filter((p) => present.includes(p));
-    $("#keyrow").innerHTML = `<span style="color:var(--dim)">signer:</span>` + order.map((p) => `<span>${dot(p)} ${esc(p)}</span>`).join("");
+    // what "verifies" means depends on the keys this page was handed: say which
+    const ks = KEYS_URL ? `<a href="${esc(KEYS_URL)}" target="_blank" style="color:var(--dim)">${esc(decodeURIComponent(KEYS_URL.split("/").slice(-2).join("/")))}</a>` : "none given";
+    $("#keyrow").innerHTML = `<span style="color:var(--dim)">signer:</span>` + order.map((p) => `<span>${dot(p)} ${esc(p)}</span>`).join("") +
+        (present.includes("unverified") ? `<span class="bad">✗ unverified</span>` : "") + `<span style="color:var(--dim)" title="a signature verifies only against these keys">keys: ${ks}</span>`;
 }
 function show() {
     const q = new URLSearchParams(location.search), id = q.get("scope") || "", hl = q.get("hl") || "";
