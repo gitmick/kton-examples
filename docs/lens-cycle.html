@@ -98,8 +98,10 @@ figcaption b{color:#374151}
 
   <section id="review">
   <h2>Peer review</h2>
-  <p>Two reviewers approved the report. The editor fixed the rule before anyone reviewed: four eyes,
-  people only, nobody approving their own work. Whether the review met it is not the editor's word:
+  <p>Two reviewers approved the report: the run behind figure 1 and what the station's LLM said about it,
+  its description and its rationale, each by its own signed approval. The editor fixed the rule before
+  anyone reviewed: four eyes, people only, nobody approving their own work, and every approval covering
+  the LLM's texts as well as the run. Whether the review met it is not the editor's word:
   the check below ran over the signed records themselves, and it is a recorded step anyone can rerun.</p>
   <figure>
     <img class="lens" src="lens-cycle/review/verdict.svg" alt="Review verdict">
@@ -133,7 +135,7 @@ figcaption b{color:#374151}
   var NOTES={
     1:"<b>Stage 1.</b> One registry: the LLM's. The station's LLM, an agent session with its own key, ran the analysis. Its signature is on every step, and it said what the published step is and why it was done. Open the mark on figure 1.",
     2:"<b>Stage 2.</b> + Lena Moreau's registry. She reran the published step from the released data, in her own R, and her record names that R: a record of its own. The bytes are the LLM's, byte for byte, and she signed that her run reproduces it (L0): ↻2 on figure 1, and an edge from her run to the LLM's in the graph.",
-    3:"<b>Stage 3.</b> + the review's registry. Two reviewers approved, in a review of its own. The rule was anchored first; who counts as a person was declared by the editor; the review was sealed back into the journal. The check is shown below the report. Reviewer 2 also asked for the analysis split by species, which the report does not contain."};
+    3:"<b>Stage 3.</b> + the review's registry. Two reviewers approved the run and the LLM's description and rationale, in a review of its own. The rule was anchored first; who counts as a person was declared by the editor; the review was sealed back into the journal. The check is shown below the report. Reviewer 2 also asked for the analysis split by species, which the report does not contain."};
   var REG={1:["llm"],2:["llm","rerun"],3:["llm","rerun","review"]};
   var LAYER={"ethics":"Ethics Committee","ethics-internal":"as the Committee"};
   var SRC={"llm":"the station's LLM","rerun":"Lena Moreau","review":"the review"};

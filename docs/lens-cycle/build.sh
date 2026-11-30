@@ -90,8 +90,9 @@ claim(){ # claim NEKTON_DIR KEY JSON -> claim id
 desc(){ # desc PARTY FOTON TEXT [WHY]: a short dc:description (the node's label in the graph), and its rationale
   local reg="$R/$1/nekton" key name; case "$1" in llm) key=llm; name="Station LLM";; rerun) key=lena; name="Lena Moreau";;
     review) key="${5:-editor}"; name="${6:-Journal editor}";; ethics|ethics-internal) key=ethics; name="Animal Welfare and Ethics Committee";; esac
-  claim "$reg" "$(K $key)" "$(jq -nc --arg f "$2" --arg v "$3" --arg by "$name" '{subject:[{hash:$f}],predicate:"http://purl.org/dc/terms/description",object:{value:$v},by:$by,when:"2026-04-02T09:00:00Z"}')" >/dev/null
-  if [[ -n "${4:-}" ]]; then claim "$reg" "$(K $key)" "$(jq -nc --arg f "$2" --arg v "$4" --arg by "$name" '{subject:[{hash:$f}],predicate:"https://w3id.org/ep-plan#hasRationale",object:{value:$v},by:$by,when:"2026-04-02T09:00:00Z"}')" >/dev/null; fi; }
+  local id; id=$(claim "$reg" "$(K $key)" "$(jq -nc --arg f "$2" --arg v "$3" --arg by "$name" '{subject:[{hash:$f}],predicate:"http://purl.org/dc/terms/description",object:{value:$v},by:$by,when:"2026-04-02T09:00:00Z"}')")
+  echo "$2 $id" >> "$W/texts.$1"     # the ids of what was said about a step: a review names the texts by these
+  if [[ -n "${4:-}" ]]; then id=$(claim "$reg" "$(K $key)" "$(jq -nc --arg f "$2" --arg v "$4" --arg by "$name" '{subject:[{hash:$f}],predicate:"https://w3id.org/ep-plan#hasRationale",object:{value:$v},by:$by,when:"2026-04-02T09:00:00Z"}')"); echo "$2 $id" >> "$W/texts.$1"; fi; }
 
 # the published step, authored by whoever signs it
 pooled(){ # pooled REGISTRY KEY [more --in ...]
@@ -166,26 +167,50 @@ REV=$(NEKTON_DIR="$W/rev" nekton seed review-fs-2026-04 --parent "$PUB" --sign "
 RULE=$(scl "$W/rev" editor "{\"hash\":\"$REV\"}" "https://kton.dev/v/review-initialised" \
   "{\"hash\":\"$(plankton hash "$HERE/four-eyes.rq")\"}" "$REV" "$REV" "{\"foton\":\"$F\"}")
 prev=$(scl "$W/pub" editor "{\"hash\":\"$REV\"}" "https://kton.dev/v/review-initialised" "{\"hash\":\"$RULE\"}" "$PUB" "$prev")
+# what is reviewed: the run, and what the llm said about it (its description and rationale, by claim id: a
+# text changed later is a new claim that no approval covers), one signed approval per item
+TEXTS=$(awk -v f="$F" '$1 == f {print $2}' "$W/texts.llm")
+[[ $(wc -w <<<"$TEXTS") -eq 2 ]] || { echo "expected the llm's description and rationale of $F" >&2; exit 1; }
 p="$RULE"
 for who in reviewer1 reviewer2; do
-  p=$(scl "$W/rev" "$who" "{\"hash\":\"$F\"}" "https://kton.dev/v/reviewed" '{"value":"approve"}' "$REV" "$p")
+  for x in "$F" $TEXTS; do
+    p=$(scl "$W/rev" "$who" "{\"hash\":\"$x\"}" "https://kton.dev/v/reviewed" '{"value":"approve"}' "$REV" "$p")
+  done
 done
 HEAD=$(NEKTON_DIR="$W/rev" nekton head "$REV" | awk '/^head:/{print $2}')
 prev=$(scl "$W/pub" editor "{\"hash\":\"$REV\"}" "https://kton.dev/v/closed" "{\"hash\":\"$HEAD\"}" "$PUB" "$prev")
-echo "  rule anchored -> reviewer1, reviewer2 approve -> sealed into the journal's scope"
+echo "  rule anchored -> reviewer1, reviewer2 approve the run and the llm's two texts -> sealed into the journal's scope"
 
 # the records the check reads, published under records/ (commit B)
 cp "$R/llm/plankton/objects/sha256/${F#sha256:}.json" "$HERE/records/foton.json"
 # each scope's own file, by its id (since kton 0.4 each store also holds its root scope's file)
+LLMS=( "$R/llm/nekton/objects/scope/"*.nekton.jsonl ); [[ ${#LLMS[@]} -eq 1 ]] || { echo "the llm's store holds ${#LLMS[@]} scope files" >&2; exit 1; }
+cp "${LLMS[0]}" "$HERE/records/llm.nekton.jsonl"
 cp "$W/pub/objects/scope/${PUB#sha256:}.nekton.jsonl" "$HERE/records/journal.nekton.jsonl"
 cp "$W/rev/objects/scope/${REV#sha256:}.nekton.jsonl" "$HERE/records/review.nekton.jsonl"
 cd "$HERE"
-CHECK_IN=(records/foton.json records/journal.nekton.jsonl records/review.nekton.jsonl)
+CHECK_IN=(records/foton.json records/llm.nekton.jsonl records/journal.nekton.jsonl records/review.nekton.jsonl)
 ./check.sh trust trust/editor.pub "${CHECK_IN[@]}" > review/verdict.csv
 sed 's/^/  /' review/verdict.csv
-tr -d '\r' < review/verdict.csv | grep -q ',yes$' || { echo "the review check did not say yes" >&2; exit 1; }
+tr -d '\r' < review/verdict.csv | grep -q ',2,"[^"]*",yes$' || { echo "the review check did not say yes over the run and its two texts" >&2; exit 1; }
 ./check.sh trust trust/editor.pub "${CHECK_IN[@]}" > "$W/rederived.csv"
 echo -n "  re-derived: "; plankton reproduces "$(plankton hash review/verdict.csv)" "$(plankton hash "$W/rederived.csv")" | head -1
+# a rehearsal that must say no, never published: on a copy of the journal, a review where reviewer2
+# approves the run but not the llm's texts. The rule requires every approver to cover every text said about
+# the run, so reviewer2 does not count, and one approval is not four eyes.
+cp -r "$W/pub" "$W/pub-r"; mkdir -p "$W/rev-r"
+RR=$(NEKTON_DIR="$W/rev-r" nekton seed review-fs-2026-04-r --parent "$PUB" --sign "$(K editor)" --by editor --when "$WHEN" --add 2>&1 | seedid)
+RRULE=$(scl "$W/rev-r" editor "{\"hash\":\"$RR\"}" "https://kton.dev/v/review-initialised" \
+  "{\"hash\":\"$(plankton hash "$HERE/four-eyes.rq")\"}" "$RR" "$RR" "{\"foton\":\"$F\"}")
+rprev=$(NEKTON_DIR="$W/pub-r" nekton head "$PUB" | awk '/^head:/{print $2}')
+scl "$W/pub-r" editor "{\"hash\":\"$RR\"}" "https://kton.dev/v/review-initialised" "{\"hash\":\"$RRULE\"}" "$PUB" "$rprev" >/dev/null
+p="$RRULE"
+for x in "$F" $TEXTS; do p=$(scl "$W/rev-r" reviewer1 "{\"hash\":\"$x\"}" "https://kton.dev/v/reviewed" '{"value":"approve"}' "$RR" "$p"); done
+p=$(scl "$W/rev-r" reviewer2 "{\"hash\":\"$F\"}" "https://kton.dev/v/reviewed" '{"value":"approve"}' "$RR" "$p")
+./check.sh trust trust/editor.pub records/foton.json records/llm.nekton.jsonl "$W/pub-r/objects/scope/${PUB#sha256:}.nekton.jsonl" \
+  "$W/rev-r/objects/scope/${RR#sha256:}.nekton.jsonl" > "$W/rehearsal.csv"
+echo "  rehearsal, reviewer2 approves the run but not the texts:"; tail -n 1 "$W/rehearsal.csv" | sed 's/^/    /'
+tr -d '\r' < "$W/rehearsal.csv" | tail -n 1 | grep -q ',no$' || { echo "the rehearsal said yes: an approval that skips the texts counted" >&2; exit 1; }
 cp "$HERE/verdict.R" review/verdict.R
 (cd review && Rscript verdict.R verdict.csv verdict.svg >/dev/null)
 
