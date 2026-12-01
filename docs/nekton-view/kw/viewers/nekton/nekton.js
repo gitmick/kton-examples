@@ -6,7 +6,9 @@
  *                   list. Each file stays its own source: nothing is merged before it is read,
  *                   because a subnekton is only valid with its whole chain (core/chain.js).
  *                   A plankton object file may be named too; its fotons only give names to hashes.
- *   ?keys= ?names=  keys.json / names.json, as the lens and the graph take them
+ *   ?keys= ?names=  keys.json / names.json, as the lens and the graph take them. A run (a foton) gives its
+ *                   command and file names only if its id is its content and a key in ?keys= signed it;
+ *                   a run signed by any other key shows as its bare hash.
  *   ?file=<url>     a file whose hash a claim names (a rule, a script): hashed here, then named
  *   ?scope=<id>     open one scope (or "unscoped-<n>") instead of the overview; &hl=<claim id>
  *   ?graph= ?compass=  where the two other viewers live (default: next door in this kit)
@@ -58,19 +60,24 @@ const W = { scopes: [], groups: [], byId: new Map(), keys: {}, names: {}, nodes:
 async function read() {
     if (!SRC.length) throw new Error("no sources: name the scopes' .nekton.jsonl files with ?src=");
     [W.keys, W.names] = await Promise.all([KEYS_URL, NAMES_URL].map(async (u) => { try { return u ? JSON.parse(await text(u)) : {}; } catch { return {}; } }));
+    const kton = await loadKton();
     const all = [], seen = new Set(), sources = [];
     for (const url of SRC) {
         let recs; try { recs = recordsFromText(await text(url)).records; } catch (e) { W.groups.push({ id: "missing-" + W.groups.length, kind: "missing", src: url, stmts: [], err: String(e.message || e) }); continue; }
         // a claim's id is the sha256 of its signed payload: a record that says otherwise is not read at all
-        const kept = []; let dropped = 0;
+        const kept = []; let dropped = 0, droppedRuns = 0;
         for (const rec of recs) {
-            if (rec.fotonId) { kept.push(rec); continue; }   // a foton only names hashes here; it is never on a chain
+            // a foton only names hashes here (its command, its files) and is never on a chain - but a name is a
+            // claim too: the kernel re-derives the foton's id from its signed content, and the record counts only
+            // if that id is the one it states and its signature verifies against ?keys=. Checked record by record,
+            // so a forgery that states the id of a real foton cannot borrow that foton's verdict.
+            if (rec.fotonId) { if (fotonHolds(kton, rec)) kept.push(rec); else droppedRuns++; continue; }
             let id = ""; try { id = await sha256(b64bytes(rec.envelope.payload)); } catch { /* no payload */ }
             if (id && id === bare(rec.claimId)) kept.push(rec); else dropped++;
         }
         for (const r of kept) { const id = r.claimId || r.fotonId; if (id && !seen.has(id)) { seen.add(id); all.push(r); } }
         const stmts = kept.map((rec) => ({ rec, id: bare(rec.claimId || rec.fotonId), foton: !!rec.fotonId, st: decode(rec), src: url })).filter((s) => s.st);
-        sources.push({ url, stmts, dropped });
+        sources.push({ url, stmts, dropped, droppedRuns });
         for (const s of stmts) {
             if (!W.byId.has(s.id)) W.byId.set(s.id, s);
             if (s.foton) W.fotons.set(s.id, s);
@@ -81,14 +88,13 @@ async function read() {
     for (const u of FILES) { try { W.fileName.set(await sha256(await (await fetch(u)).arrayBuffer()), decodeURIComponent(u.split("/").pop())); } catch { /* a file we cannot reach names nothing */ } }
 
     // the kernel's verdict over everything at once: a claim verifies or it does not
-    const kton = await loadKton();
     const g = all.length ? kton.buildGraph(JSON.stringify(all), W.keys, W.names) : null;
     for (const n of (g && Array.isArray(g.nodes) ? g.nodes : [])) W.nodes.set(n.id, n);
     // now that the kernel has said what verifies, read each source as a scope or as unscoped claims
-    for (const { url, stmts, dropped } of sources) {
+    for (const { url, stmts, dropped, droppedRuns } of sources) {
         const seed = stmts.find((s) => s.st.predicateType === SCOPE_V0 && s.st.predicate && s.st.predicate.genesis);
         if (seed) W.scopes.push(scopeOf(seed, stmts, dropped, url));
-        else if (stmts.some((s) => !s.foton) || dropped) W.groups.push({ id: "unscoped-" + W.groups.filter((g) => g.kind === "unscoped").length, kind: "unscoped", name: "unscoped", src: url, dropped,
+        else if (stmts.some((s) => !s.foton) || dropped || droppedRuns) W.groups.push({ id: "unscoped-" + W.groups.filter((g) => g.kind === "unscoped").length, kind: "unscoped", name: "unscoped", src: url, dropped, droppedRuns,
             stmts: stmts.filter((s) => !s.foton).sort((a, b) => String(a.st.predicate.when || "").localeCompare(String(b.st.predicate.when || ""))) });
     }
     for (const s of W.scopes) for (const x of s.stmts) x.home = s;
@@ -98,6 +104,14 @@ async function read() {
     const signers = [...new Set([...W.byId.values()].map(signer))].filter((p) => p !== "unverified");
     [...named, ...signers.filter((p) => !named.includes(p))].forEach((p, i) => { W.colour[p] = `var(${PAL[i % PAL.length]})`; });
     relate();
+}
+
+/** A foton record holds if the kernel, given it alone, derives the id it states and verifies its signature. */
+function fotonHolds(kton, rec) {
+    try {
+        const g = kton.buildGraph(JSON.stringify([rec]), W.keys, W.names), want = bare(rec.fotonId).slice(0, 32);
+        return Array.isArray(g && g.nodes) && g.nodes.some((n) => n.id === want && n.verified);
+    } catch { return false; }
 }
 
 function scopeOf(seed, stmts, dropped, src) {
@@ -225,6 +239,7 @@ function overview() {
             const nb = s.stmts.filter((x) => !verified(x)).length;
             if (nb) L.push({ t: `✗ ${nb} do not verify`, c: "badt" });
             if (s.dropped) L.push({ t: `✗ ${s.dropped} dropped: id is not its content`, c: "badt" });
+            if (s.droppedRuns) L.push({ t: `✗ ${s.droppedRuns} run(s) dropped: does not verify`, c: "badt" });
         } else L.push({ t: "not loaded", c: "badt" });
         return L;
     };
