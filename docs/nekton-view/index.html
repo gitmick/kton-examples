@@ -14,6 +14,8 @@ var A = function (u) { return new URL(u, location.href).href; }, q = new URLSear
 out.set("src", src.map(A).join(","));
 out.set("keys", A("../data/18-run-rerun-review/keys.json")); out.set("names", A("../data/18-run-rerun-review/names.json"));
 out.set("file", A(E + "four-eyes.rq"));
-q.forEach(function (v, k) { out.set(k, v); });   // ?scope= / &hl= pass through
+// only ?scope= and &hl= pass through: the sources and the keys are this page's own, so a link cannot swap
+// the trust root or hand in other records under the example's name (kton-review on #19)
+["scope", "hl"].forEach(function (k) { if (q.has(k)) out.set(k, q.get(k)); });
 location.replace("kw/viewers/nekton/index.html?" + out.toString() + location.hash);
 </script>
