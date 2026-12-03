@@ -109,7 +109,7 @@ lineage:
 plankton lineage --source reg-a --source reg-b "$MODEL"    # same complete lineage
 ```
 
-That is the whole graph vision in one command: independent people and programs converge on one lineage
+That is the whole graph vision in one command: different people and programs converge on one lineage
 because they name the same content, not because anyone was introduced or told to.
 
 ## Act 3 - mirror: copying records, as an optimization

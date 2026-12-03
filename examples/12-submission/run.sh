@@ -169,13 +169,13 @@ nekton annotate "$(plankton hash "$F/run7.mod")"  --template pmx/model-role --se
 nekton annotate "$(plankton hash "$F/run12.mod")" --template pmx/model-role --set role=final --set parent="$(plankton hash "$F/run7.mod")" --by "CN=analyst" --when "$KTON_WHEN" --sign "$(key analyst).key" --add >/dev/null
 echo "  signed model tree: run1=base -> run7=covariate -> run12=final (the FIT ran run12)"
 
-echo; echo "########## ACT 4 - independent reproduction by QC (real re-run, authored as a foton) ########"
+echo; echo "########## ACT 4 - reproduction by QC (real re-run, authored as a foton) ########"
 # QC RE-AUTHORS the fit as its own foton (same inputs + protocol -> same action key as the analyst's
 # run, but a distinct signer and its own output), so the re-run is a visible parallel branch from
 # analysis.csv - not a dangling file. This is what makes reproduction show up in the lineage.
 Rscript "$T/fit.R" "$F/analysis.csv" > "$F/run1-qc.ext"
 QCFIT=$(plankton author --cmd "Rscript tools/fit.R analysis.csv" --in "$F/analysis.csv" --in "$F/run12.mod" --in "tools/fit.R" --out "$F/run1-qc.ext" --environment "$ENV" --sign "$(key qc).key" --add --print-id)
-echo "  QC re-ran the fit -> $QCFIT (same action key as the analyst's, independent signer + output)"
+echo "  QC re-ran the fit -> $QCFIT (same action key as the analyst's, a different signer + output)"
 sh "$T/strip-banner.sh" "$F/run1.ext"    > "$F/fit.ref.canon"
 sh "$T/strip-banner.sh" "$F/run1-qc.ext" > "$F/fit.qc.canon"
 plankton author --cmd "$NORMCMD" --kind normalize --environment "$NENV" --env-ref "$NORMREF" --in "tools/strip-banner.sh" --in "$F/run1.ext"    --out "$F/fit.ref.canon" --sign "$(key qc).key" --add >/dev/null

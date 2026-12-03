@@ -36,8 +36,8 @@ Each org vouches for its own staff with a `sec:controller` Verifiable Credential
    environment" is **COVERED** - baked into the foton's identity.
 3. **The model tree** (pmx). `pmx:model-role` tags each model file `base -> covariate -> final` with a
    parent ref, so the graph shows *why* run12 is the final model - a signed tree, not a filename.
-4. **Independent reproduction** (03). QC **re-authors the fit as its own foton** (same inputs + protocol
-   as the analyst's, so the same action key, but an independent signer and its own output) - so the
+4. **Reproduction by QC** (03). QC **re-authors the fit as its own foton** (same inputs + protocol
+   as the analyst's, so the same action key, but a different signer and its own output) - so the
    re-run is a visible *parallel branch* from `analysis.csv`, not a dangling file. Raw outputs differ
    (the banner), so `plankton reproduces --via <normalizer>` returns **L1**; QC signs an `nk:reproduces`
    claim that **links the two runs** (the analyst's output, `reproducedBy` QC's re-run foton), so the

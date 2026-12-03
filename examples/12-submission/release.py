@@ -122,7 +122,7 @@ def independent_reviews(fit):
         if principal == author_principal:       # a second key of the author
             continue
         independent[principal] = kid
-    return len(independent) >= 2                 # two DISTINCT independent qualified principals
+    return len(independent) >= 2                 # two distinct qualified principals
 
 REQUIRED = [
     ("tool-validated",          "toolchain validated (qa:validation-performed = pass)"),
