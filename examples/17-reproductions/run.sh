@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 17 - ↻N: how many INDEPENDENT signers produced this exact output?
+# 17 - ↻N: how many DISTINCT signers produced this exact output?
 #
 # Example 03 asks whether two results match. This asks something a reviewer actually wants: how many
 # separate parties got here. That number is the difference between "someone says so" and "several
@@ -39,10 +39,10 @@ OUT=$(plankton hash "$W/fit.out")
 echo "  output under discussion: $OUT"
 
 echo
-echo "########## Part 2 - bob runs the same thing, independently ##########"
+echo "########## Part 2 - bob runs the same thing himself ##########"
 # Same inputs, same protocol, same bytes out. The foton id is over the COVERED projection, so bob's
-# record IS alice's record - and his signature lands on it as a CO-SIGNATURE. Independent
-# reproduction is not two documents agreeing; it is two signatures on one content-addressed fact.
+# record IS alice's record - and his signature lands on it as a CO-SIGNATURE. Reproduction by
+# another signer is not two documents agreeing; it is two signatures on one content-addressed fact.
 plankton author --cmd "fit pk.csv" --in "$W/pk.csv" --out "$W/fit.out" \
   --sign "$KEYS/bob.key" --add >/dev/null
 plankton reproductions --trust-keys "$W/trusted" "$OUT" | sed 's/^/  /'

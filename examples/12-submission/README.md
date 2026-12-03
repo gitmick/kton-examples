@@ -248,6 +248,16 @@ flow ships in [example 08](../08-sigstore-github/) but runs interactively. The o
 bindings use the attested tier (real today); a full model-CA / SSH `allowed_signers` authority path is
 still roadmap (plankton issues #20, #21).
 
+## What a rerun reproduces
+
+The fit and the covariate test print a volatile banner on every run (pid, wall clock, 64 random
+bits), so a rerun cannot give every record the id committed in `docs/data/12-submission/union.json`.
+Records that do not depend on a banner keep their ids: the analysis data, the two stable tests, and
+the normalizer's qualification runs, among others. Records that do depend on one get new ids on every
+run: the fit and its QC, the covariate runs and their normalizations, and the gate and release records
+built on them. That is the point of the banner: the reproduction is shown at the normalized level
+(L1), never by two raw outputs happening to match.
+
 ## Run it yourself
 
 ```
