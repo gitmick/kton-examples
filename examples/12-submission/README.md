@@ -255,15 +255,14 @@ bits), so a rerun cannot give every record the id committed in `docs/data/12-sub
 Records that depend on no banner keep their ids: the analysis data, the two stable tests, and the
 normalizer's qualification runs, among others. These get new ids on every run:
 
-- every run whose output carries a banner: the fit and its QC re-run, the GOF run, and the covariate
-  test runs;
-- every foton that takes such an output as input, such as the normalizations of `run1.ext`,
-  `run1-qc.ext` and the covariate outputs;
+- every run whose output carries a banner: the fit and its QC re-run, and the covariate test runs;
+- every foton that takes such an output as input, such as the GOF run (deterministic, but its input
+  is `run1.ext`) and the normalizations of `run1.ext`, `run1-qc.ext` and the covariate outputs;
 - every claim that names one of those hashes (reviewed, validation-performed, risk-accepted,
   submitted, qualifies-as, the L1 `reproduces`, among others);
 - and every claim after the first changed one in its scope. A claim's id covers its predecessor in
-  the scope (`prev`), so one change runs down the chain. The model-role and `downloadURL` claims say
-  the same thing in both runs and still get new ids for that reason.
+  the scope (`prev`), so one change runs down the chain. The three model-role claims and three of the
+  `downloadURL` claims say the same thing in both runs and still get new ids for that reason.
 
 The banner is there on purpose: the reproduction is shown at the normalized level (L1), never by two
 raw outputs happening to match.
