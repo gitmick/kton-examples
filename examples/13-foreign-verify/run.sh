@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 13 - foreign verify: a kton record verified by a tool that is NOT kton. A foton is an in-toto
-# Statement in a DSSE envelope - the language of SLSA, sigstore, and in-toto - so any DSSE-aware tool
-# can read and verify it. Here a standalone verifier using only the standard `cryptography` library
+# Statement in a DSSE envelope - the language of SLSA, sigstore, and in-toto - so a plain DSSE
+# verifier can check it. Here a standalone verifier using only the standard `cryptography` library
 # (zero kton code) checks a foton's signature and reads its in-toto Statement. The concrete proof that
 # records are copyable between tools, not locked to kton.
 set -euo pipefail
@@ -33,5 +33,5 @@ PY
 expect_fail "the foreign verifier on a tampered payload" python3 "$EXDIR/verify_foreign.py" "$W/tampered.dsse.json" "$KEYS/analyst.pub"
 echo "  (rejected, as it must be)"
 
-echo; echo "The same in-toto+DSSE shape is what cosign, in-toto, and the SLSA toolchain read - a kton"
+echo; echo "A plain DSSE check, no kton code: a kton"
 echo "record needs no kton tool to be verified, only the signer's public key."
