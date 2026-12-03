@@ -31,8 +31,8 @@ signature covers the exact bytes, so corruption is caught by whoever checks, not
 ## Why this matters
 
 "Verify it yourself" is only true if you are not forced to run *our* verifier. Because the record is a
-standard in-toto attestation in a DSSE envelope, the SLSA / sigstore / in-toto toolchain reads it as-is,
-and a twenty-line standard-crypto check confirms it - a kton record needs no kton tool to be verified,
+standard in-toto attestation in a DSSE envelope, a plain DSSE verifier can check it: here a twenty-line
+standard-crypto check does - a kton record needs no kton tool to be verified,
 only the signer's public key. (This is also the readability answer: the payload is one `base64 -d | jq`
 from human-readable; no bespoke format to learn.)
 
