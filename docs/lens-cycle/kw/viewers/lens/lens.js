@@ -16,7 +16,7 @@
  *   green  ring - verified here (signature re-checked) AND your bytes are the recorded bytes
  *   amber  ring - known & content matches, but this browser can't do Ed25519 (open to verify)
  *   grey   ring - known by hash, shown without a key to verify against
- *   ↻N counter - reproduced: N independent fotons produced these exact bytes (the more, the stronger the corroboration)
+ *   ↻N counter - reproduced: N distinct signers produced these exact bytes (the more, the stronger the corroboration)
  */
 (function () {
   "use strict";
@@ -203,7 +203,7 @@
     b.onclick = function () { openWorld(hit, hash); };
     wrap.appendChild(b);
     if (repro) { var rp = document.createElement("span"); rp.className = "lens-rep"; rp.textContent = "↻" + nrep;
-      rp.title = nrep + " independent signers attest these exact bytes (reproduced) — producing a foton OR signing a reproduces claim about it"; wrap.appendChild(rp); }
+      rp.title = nrep + " distinct signers attest these exact bytes (reproduced) — producing a foton OR signing a reproduces claim about it"; wrap.appendChild(rp); }
     wrap.appendChild(tip);
   }
 
