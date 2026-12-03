@@ -6,7 +6,7 @@
 <title>kton examples</title>
 <meta name="description" content="kton records how data was produced and what has been said about it, as small signed content-addressed units anyone can verify. Worked examples with a graph viewer.">
 <meta property="og:title" content="kton - worked examples">
-<meta property="og:description" content="kton records how data was produced (plankton) and what has been said about it (nekton), as small signed content-addressed records anyone can verify. Fourteen worked examples with a live graph viewer.">
+<meta property="og:description" content="kton records how data was produced (plankton) and what has been said about it (nekton), as small signed content-addressed records anyone can verify. Worked examples with a live graph viewer.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://gitmick.github.io/kton-examples/">
 <link rel="icon" type="image/png" href="logo.png">
@@ -203,9 +203,9 @@
     <div class="card">
       <div class="n">13</div><h3>Verified by a tool that isn't kton</h3>
       <p>A kton record is an in-toto Statement in a DSSE envelope - the language of SLSA, sigstore, and
-      in-toto - so any DSSE-aware tool reads it. Here a twenty-line verifier using only standard
+      in-toto - so a plain DSSE verifier can check it. Here a twenty-line verifier using only standard
       crypto (no kton code) checks a foton's signature and rejects a tampered one. "Verify it yourself"
-      means with <i>any</i> tool, not only ours.</p>
+      does not require our code.</p>
       <div class="links"><a href="https://github.com/gitmick/kton-examples/blob/main/examples/13-foreign-verify/README.md">read &rarr;</a></div>
     </div>
     <div class="card">
