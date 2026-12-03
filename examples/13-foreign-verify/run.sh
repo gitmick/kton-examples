@@ -2,7 +2,7 @@
 # 13 - foreign verify: a kton record verified by a tool that is NOT kton. A foton is an in-toto
 # Statement in a DSSE envelope - the language of SLSA, sigstore, and in-toto - so a plain DSSE
 # verifier can check it. Here a standalone verifier using only the standard `cryptography` library
-# (zero kton code) checks a foton's signature and reads its in-toto Statement. The concrete proof that
+# (zero kton code) checks a foton's signature and reads its in-toto Statement. It shows that
 # records are copyable between tools, not locked to kton.
 set -euo pipefail
 EXDIR="$(cd "$(dirname "$0")" && pwd)"; cd "$EXDIR"; source ../../lib/common.sh
