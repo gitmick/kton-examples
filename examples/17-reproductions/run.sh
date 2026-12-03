@@ -2,8 +2,9 @@
 # 17 - ↻N: how many DISTINCT signers produced this exact output?
 #
 # Example 03 asks whether two results match. This asks something a reviewer actually wants: how many
-# separate parties got here. That number is the difference between "someone says so" and "several
-# people, who do not answer to each other, agree" - and it is the single most forgeable number in the
+# distinct signers got here. That number is the difference between "one key says so" and "several
+# keys signed the same fact" - whether the people behind them are independent, a signature cannot
+# show - and it is the single most forgeable number in the
 # system, because a keyid inside an envelope is an unauthenticated hint until somebody checks it.
 #
 # So plankton reports it two ways and refuses to let you confuse them: over SELF-DECLARED keyids
