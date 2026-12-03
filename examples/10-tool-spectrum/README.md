@@ -106,12 +106,14 @@ relies on. "Not yet 3/3" means *not yet established*, not *failed*.
 ## What a rerun reproduces
 
 `test-predict` prints a fresh `session:` line on every run (pid, wall clock, 64 random bits), so a
-rerun cannot give every record the id committed in `docs/data/10-tool-spectrum/union.json`. Records
-that do not depend on that line keep their ids: the `test-glm` and `test-summary` runs in both
-environments, among others. Records that do depend on it get new ids on every run: the two
-`test-predict` runs, the two normalizer runs that take them as input, and the fulfilment built on
-them. The normalized outputs are byte-identical across runs; their fotons still differ, because a
-foton covers its inputs and the input is the volatile raw output.
+rerun cannot give every record the id committed in `docs/data/10-tool-spectrum/union.json`. About
+half keep their ids: the `test-glm` and `test-summary` runs in both environments, among others.
+These get new ids on every run:
+
+- the two `test-predict` runs, whose output holds the line;
+- the two normalizer runs that take those outputs as input. The normalized outputs are
+  byte-identical across runs, but a foton covers its inputs;
+- the spectrum check, and the L1 `reproduces` and `qualifies-as` claims, which name those hashes.
 
 ## Run it yourself
 
