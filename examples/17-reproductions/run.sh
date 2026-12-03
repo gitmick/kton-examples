@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# 17 - ↻N: how many INDEPENDENT signers produced this exact output?
+# 17 - ↻N: how many DISTINCT signers produced this exact output?
 #
 # Example 03 asks whether two results match. This asks something a reviewer actually wants: how many
-# separate parties got here. That number is the difference between "someone says so" and "several
-# people, who do not answer to each other, agree" - and it is the single most forgeable number in the
+# distinct signers got here. That number is the difference between "one key says so" and "several
+# keys signed the same fact" - whether the people behind them are independent, a signature cannot
+# show - and it is the single most forgeable number in the
 # system, because a keyid inside an envelope is an unauthenticated hint until somebody checks it.
 #
 # So plankton reports it two ways and refuses to let you confuse them: over SELF-DECLARED keyids
@@ -39,10 +40,10 @@ OUT=$(plankton hash "$W/fit.out")
 echo "  output under discussion: $OUT"
 
 echo
-echo "########## Part 2 - bob runs the same thing, independently ##########"
+echo "########## Part 2 - bob runs the same thing himself ##########"
 # Same inputs, same protocol, same bytes out. The foton id is over the COVERED projection, so bob's
-# record IS alice's record - and his signature lands on it as a CO-SIGNATURE. Independent
-# reproduction is not two documents agreeing; it is two signatures on one content-addressed fact.
+# record IS alice's record - and his signature lands on it as a CO-SIGNATURE. Reproduction by
+# another signer is not two documents agreeing; it is two signatures on one content-addressed fact.
 plankton author --cmd "fit pk.csv" --in "$W/pk.csv" --out "$W/fit.out" \
   --sign "$KEYS/bob.key" --add >/dev/null
 plankton reproductions --trust-keys "$W/trusted" "$OUT" | sed 's/^/  /'

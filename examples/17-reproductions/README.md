@@ -1,14 +1,15 @@
-# 17 - ↻N: how many independent signers produced this output?
+# 17 - ↻N: how many distinct signers produced this output?
 
 Example [03](../03-reproduce/) asks whether two results match. This asks what a reviewer actually
-wants to know: **how many separate parties got here.** That is the difference between "someone says
-so" and "several people, who do not answer to each other, agree".
+wants to know: **how many distinct signers got here.** That is the difference between "one key says
+so" and "several keys signed the same fact". Whether the people behind those keys are independent of
+each other is not something a signature can show; that is a judgement about who holds which key.
 
 It is also the single most forgeable number in the system, because a `keyid` inside an envelope is an
 unauthenticated hint until somebody checks it. So plankton reports it two ways and will not let you
 confuse them.
 
-## Independent reproduction is a co-signature, not a second document
+## Reproduction by another signer is a co-signature, not a second document
 
 alice records the computation. bob runs the same thing and records it too — and the registry still
 holds **one** foton:

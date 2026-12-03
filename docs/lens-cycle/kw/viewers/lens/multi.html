@@ -38,11 +38,11 @@
   <article class="page">
     <span class="eyebrow">Lens demo · multi-foton output</span>
     <h1>One figure, produced three times</h1>
-    <div class="byline">A. Analyst · QC (independent) · External lab — same data, same script, three independent runs</div>
+    <div class="byline">A. Analyst · QC (independent) · External lab — same data, same script, three runs</div>
 
     <div class="note">
       The plot below has a <b>plankton lens</b>. Because these exact bytes were produced by <b>three
-      independent fotons</b> — the analyst's run, QC's re-run, and an external lab's — its badge shows
+      distinct signers</b> — the analyst's run, QC's re-run, and an external lab's — its badge shows
       <b>↻3</b>: the figure isn't just verifiable, it's <b>corroborated</b>. Hover the lens for
       "reproduced · 3 fotons · 3 signers"; click it to open the kton world. The badge is resolved by
       <b>hashing the plot and fetching one small index file</b> from a static mirror — <b>the whole
@@ -50,12 +50,13 @@
     </div>
 
     <p class="abstract">A concentration–time profile for a test compound. Nothing here asks for trust:
-    the bytes re-hash to a recorded output, and three separate parties independently produced the very
-    same bytes. The more independent producers a file has, the harder it is to doubt.</p>
+    the bytes re-hash to a recorded output, and three distinct signers produced the very
+    same bytes. The more distinct signers a file has, the harder it is to doubt; whether the people
+    behind the keys are independent is a judgement about who holds them.</p>
 
     <figure>
       <img class="lens" src="../../data/lens-multi/figures/fig.svg" alt="Concentration-time profile" width="460">
-      <figcaption><b>Figure 1.</b> Concentration–time profile. Independently produced by the analyst, QC,
+      <figcaption><b>Figure 1.</b> Concentration–time profile. Produced by the analyst, QC,
         and an external lab — identical bytes, so the lens reads <code>↻3</code>. A figure only one team
         made would read <code>✓</code> with no counter.</figcaption>
     </figure>

@@ -1,4 +1,4 @@
-kton-web a4e5b822aad371330c5e96e8f90309f3ab8b54a8
+kton-web a225350d84aab384efb359b3645da25421186385
 kernel pin e6d0bcaa0c7d0515f11789e4b3fd26a069a9cb3b
 wasm built with go1.22.2 linux/amd64 by wasm/build.sh
 kton-full.wasm sha256:b182b62dead9e8bac3a50b47b6d3873adad499480cadfed4f4aa27c6bfdfd4ef
