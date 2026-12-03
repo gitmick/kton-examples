@@ -55,7 +55,7 @@ two.)
 | 14 | `fetch` | resolve a content hash to its bytes via a signed `dcat:downloadURL`, re-hash on arrival, reject a forged mirror - the content-present verification tier |
 | 15 | `attach-material` | bind external evidence (Sigstore/Rekor/RFC 3161/eIDAS) to a record: kton carries it and never evaluates it, and a foton id is not its payload hash |
 | 16 | `reuse-cache` | the action key: has this been computed before? - and why a cache HIT is not an answer |
-| 17 | `reproductions` | ↻N independent signers for one output, and how a relabelled keyid inflates it until you pass `--trust-keys` |
+| 17 | `reproductions` | ↻N distinct signers for one output, and how a relabelled keyid inflates it until you pass `--trust-keys` |
 | 18 | `run-rerun-review` | an agent runs, a person reruns (same foton, two signatures), two people review in a scope of their own, and one SPARQL rule decides: four eyes, people only, nobody approving their own work |
 
 ## Run them yourself

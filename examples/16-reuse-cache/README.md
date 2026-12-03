@@ -55,7 +55,7 @@ pointer to an off-record protocol can never share a key with a verifiable one.
 |---|---|---|
 | `plankton reuse` (here) | was this *asked* before? | the computation's identity |
 | `plankton reproduces` ([03](../03-reproduce/)) | do these two results *match*? | two records |
-| `plankton reproductions` ([17](../17-reproductions/)) | how many *independent* signers got this output? | trust |
+| `plankton reproductions` ([17](../17-reproductions/)) | how many *distinct* signers got this output? | trust |
 
 Only the last two are about trust. This one is about work you might not have to repeat.
 
