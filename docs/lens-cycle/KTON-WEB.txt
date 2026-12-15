@@ -1,4 +1,4 @@
-kton-web 55a44465d7d15fb19e2714b809c92c6fa383c588
+kton-web 8ac582eafb08b7219ce55fea1de25d45365d9486
 bundles explore, graph, lens
 kernel pin e6d0bcaa0c7d0515f11789e4b3fd26a069a9cb3b
 wasm full by wasm/fetch-kernel.sh && GOFLAGS=-buildvcs=false wasm/build.sh full, go1.22.12

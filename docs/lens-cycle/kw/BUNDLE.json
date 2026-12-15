@@ -1,6 +1,6 @@
 {
   "kton_web": "https://github.com/gitmick/kton-web",
-  "commit": "55a44465d7d15fb19e2714b809c92c6fa383c588",
+  "commit": "8ac582eafb08b7219ce55fea1de25d45365d9486",
   "tag": null,
   "bundles": [
     "explore",
@@ -39,7 +39,7 @@
     "base/source/registry.js": "98c6aea23582d0234aebee29dc8693ac959deaf6fb0f419521729e3ee0847e30",
     "base/source/results.js": "3f8c4e53f0c793bec50fcc3c1bbd584bb29997e17eb48eef9143a2489c10f11c",
     "base/source/select.js": "4a699bb390f54a76c05c96a558ebaadc60973cf83bddcabda5cbb82405713052",
-    "base/source/source.js": "6a52019e3da8eeb08e3b7818f8b2bce81d076139a69ea231e2c0ad9d81e1237d",
+    "base/source/source.js": "90482d632f54737e1fb821479771f6683e098963eef84f761b3d29c838de01fa",
     "base/style/kton.css": "412d75f7fb9eaf07930974ea2e904356cabd6fee849fba9e542617fdfff9b29b",
     "base/style/logo.png": "8352395f179e2ed406251f157c75a6d877657e133505b95d8ebc781329944570",
     "runtime/kton.js": "1a06492b64da93fbb40e3b0ce7fb437197bc9e7202fdb27aab95403a81c3f3a6",
@@ -64,7 +64,7 @@
     "viewers/story/story.css": "d969d2ada0ed100df11b48846689203fb9fa7c748eeadf924197a473dc9a7f2f",
     "viewers/story/story.js": "94311f790d3bcde4c4bc19e2f41360afdf4b049b17531b5b21fde774d7a99ccf",
     "viewers/story/viewer.json": "d73cd5ce8c990b191ecfdca0b02dba099b26fdde50e96fc8df049bdc9d3fffa4",
-    "runtime/wasm/manifest.json": "1d867efceb4841165748a16f577a569b0c4621a66b53d7bd87bc0f1c2bd5778e",
-    "runtime/wasm/kton-full.wasm": "7641b870e20c14924f48730cd578be9e02053fa7a17dd1b4afc90d4496a2ed05"
+    "runtime/wasm/manifest.json": "051226b8dac8df9cd1789d890ad9df36ddba70ab366dc3eebca1c85ede9dbedc",
+    "runtime/wasm/kton-full.wasm": "05e5f4a4f4384fd22bbc4766bc82c7cc019c6ccc47b532f6f6ea96bd83ee00ab"
   }
 }

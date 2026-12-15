@@ -6,7 +6,7 @@
  *
  *   brokerSource   inside a verticle: read through the host's resource:read, over the broker, under
  *                  the audit. The verticle never holds a token and never reaches the network itself.
- *   restSource     from Node (Claude Code, a standalone server): the same REST endpoints the shared
+ *   restSource     from Node (an assistant's tool host, a standalone server): the same REST endpoints the shared
  *                  client uses, Basic auth. For a repo whose security is the network, not a secret.
  *   localSource    a corpus on disk: the fixtures, and anyone testing without an instance.
  *
