@@ -25,11 +25,11 @@ plankton reproductions --trust-keys keys/ <hash of whales.svg>
 ## 3. Two people review it, in a scope of its own
 
 michael owns the review. Before anything else, he signs in the parent scope **who is who**: SheR and
-ben are `prov:Person`, llm is a `prov:SoftwareAgent`. A key is only a key; which keys count as people is
+OctoWeb are `prov:Person`, llm is a `prov:SoftwareAgent`. A key is only a key; which keys count as people is
 his decision, and it is on the record.
 
 Then the review scope: seed, then the **rule** (the hash of `four-eyes.rq`, the query that will decide),
-anchored in the parent before anyone reviews. SheR and ben approve, and what they approve is named by
+anchored in the parent before anyone reviews. SheR and OctoWeb approve, and what they approve is named by
 hash: the run (the foton) and the llm's description and rationale (their claim ids, hashes of the exact
 texts). Each is one signed approval. If the llm changes its description later, that is a new claim,
 and no approval covers it. The seal (the review's head) goes back
@@ -67,7 +67,7 @@ that does not verify, a rule that does not hold or a review without verdicts say
 
 ```
 foton,fotonVerified,ruleAnchored,approvalsByPeople,rejects,textsOnFoton,reviewers,fourEyesPeopleOnly
-…/a02917ea…,yes,yes,2,0,2,"SheR approve, ben approve",yes
+…/a02917ea…,yes,yes,2,0,2,"OctoWeb approve, SheR approve",yes
 ```
 
 `textsOnFoton` counts the texts said about the foton (its description and rationale), the ones under
@@ -81,10 +81,10 @@ approve:
 …/a02917ea…,yes,yes,1,0,2,"SheR approve, llm approve (not counted: software agent)",no
 ```
 
-SheR and ben approve the run, but not the texts:
+SheR and OctoWeb approve the run, but not the texts:
 
 ```
-…/a02917ea…,yes,yes,0,0,2,"SheR approve (not counted: did not cover the description and rationale), ben approve (not counted: …)",no
+…/a02917ea…,yes,yes,0,0,2,"OctoWeb approve (not counted: did not cover the description and rationale), SheR approve (not counted: …)",no
 ```
 
 The llm runs a review of its own: it seeds the review scope, writes the rule, anchors it in the parent
