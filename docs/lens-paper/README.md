@@ -17,7 +17,7 @@ Four registries, four things a reader can be:
 The last is a change of role, not another source. A reviewer cannot switch it on.
 
 Every step says what it does and why it was done, in a sentence each: a description
-(`dc:description`) and a rationale (`ep-plan:hasRationale`), signed by whoever ran the
+(`dcterms:description`) and a rationale (`ep-plan:hasRationale`), signed by whoever ran the
 step. The lens shows the description as the step's headline and the rationale on demand.
 
 ## Rebuilding

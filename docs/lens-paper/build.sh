@@ -154,7 +154,7 @@ claim() {  # claim REGISTRY KEY <<< spec-json
   rm -f "$spec" "$env"
 }
 
-# What each step is and why it was done: a description (dc:description) and a rationale
+# What each step is and why it was done: a description (dcterms:description) and a rationale
 # (ep-plan:hasRationale), signed by whoever ran the step. The lens's story viewer shows the
 # description as the step's headline and the rationale under "Why this way?".
 describe() {  # describe REGISTRY KEY BY WHEN FOTON DESCRIPTION RATIONALE
