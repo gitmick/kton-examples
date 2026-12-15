@@ -46,7 +46,7 @@ Who counts as a person is michael's policy, so it lives in his configuration as 
 protocol:
 
 ```sh
-cockpit trust add people <ana's checkout>   --yes
+cockpit trust add people <SheR's checkout>   --yes
 cockpit trust add people <ben's checkout>   --yes
 cockpit trust add agents <llm's checkout>   --yes
 ```
@@ -60,7 +60,7 @@ cockpit install packages/review --allow                  # brings the 'reviewed'
 cockpit say review-initialised review-whales rule=four-eyes.rq --scope review-whales
 ```
 
-ana and ben, each in their own checkout, after `git pull`:
+SheR and ben, each in their own checkout, after `git pull`:
 
 ```sh
 cockpit say reviewed whales.svg value=approve --scope review-whales --expect-head <head>
