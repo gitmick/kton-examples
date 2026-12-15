@@ -104,17 +104,17 @@ P_REVIEW="$W/reg/reviewer/plankton"; N_REVIEW="$W/reg/reviewer/nekton"
 # -- Palmer Field Station ----------------------------------------------------
 # penguins-named.csv gets NO locator. The station knows the hash of what it was
 # handed and says so; the bytes stay with the committee. That gap is the point.
-"$PLANKTON" author --registry "$P_STATION" --add --sign "$W/keys/station.key" \
+FOTON_ANON=$("$PLANKTON" author --registry "$P_STATION" --add --sign "$W/keys/station.key" --print-id \
   --cmd "Rscript anonymise.R penguins-named.csv penguins.csv" \
   --in penguins-named.csv \
   --in anonymise.R --located "$(loc anonymise.R files/anonymise.R)" \
-  --out penguins.csv --located "$(loc penguins.csv files/penguins.csv)" >/dev/null
+  --out penguins.csv --located "$(loc penguins.csv files/penguins.csv)" 2>/dev/null)
 
-"$PLANKTON" author --registry "$P_STATION" --add --sign "$W/keys/station.key" \
+FOTON_COMPLETE=$("$PLANKTON" author --registry "$P_STATION" --add --sign "$W/keys/station.key" --print-id \
   --cmd "Rscript drop-incomplete.R penguins.csv penguins-complete.csv" \
   --in penguins.csv           --located "$(loc penguins.csv files/penguins.csv)" \
   --in drop-incomplete.R      --located "$(loc drop-incomplete.R files/drop-incomplete.R)" \
-  --out penguins-complete.csv --located "$(loc penguins-complete.csv files/penguins-complete.csv)" >/dev/null
+  --out penguins-complete.csv --located "$(loc penguins-complete.csv files/penguins-complete.csv)" 2>/dev/null)
 
 # The published finding. The reviewer authors this same descriptor below, which
 # makes it the SAME foton carrying both signatures.
@@ -125,11 +125,11 @@ FOTON_POOLED=$("$PLANKTON" author --registry "$P_STATION" --add --sign "$W/keys/
   --out figures/fig1-bill-pooled.svg --located "$(loc figures/fig1-bill-pooled.svg figures/fig1-bill-pooled.svg)" \
   --out out/bill-pooled.txt          --located "$(loc out/bill-pooled.txt files/bill-pooled.txt)" 2>/dev/null)
 
-"$PLANKTON" author --registry "$P_STATION" --add --sign "$W/keys/station.key" \
+FOTON_FLIPPER=$("$PLANKTON" author --registry "$P_STATION" --add --sign "$W/keys/station.key" --print-id \
   --cmd "Rscript flipper-mass.R penguins-complete.csv figures/fig2-flipper-mass.svg" \
   --in penguins-complete.csv --located "$(loc penguins-complete.csv files/penguins-complete.csv)" \
   --in flipper-mass.R        --located "$(loc flipper-mass.R files/flipper-mass.R)" \
-  --out figures/fig2-flipper-mass.svg --located "$(loc figures/fig2-flipper-mass.svg figures/fig2-flipper-mass.svg)" >/dev/null
+  --out figures/fig2-flipper-mass.svg --located "$(loc figures/fig2-flipper-mass.svg figures/fig2-flipper-mass.svg)" 2>/dev/null)
 
 # figures/fig3-composition.svg is deliberately NOT authored. It was drawn for the
 # field log while the analysis was still running and nobody recorded it. The lens
@@ -142,12 +142,45 @@ FOTON_RECHECK=$("$PLANKTON" author --registry "$P_ETHICS" --add --sign "$W/keys/
   --in anonymise.R --located "$(loc anonymise.R files/anonymise.R)" \
   --out ethics-recheck.csv --located "$(loc ethics-recheck.csv ethics/ethics-recheck.csv)" 2>/dev/null)
 
+# A claim is signed into a file and collected as {claimId, envelope}, one per line, in the order
+# written. Not `nekton claim --add`: since nekton 0.4 that chains every claim into a scope whose
+# genesis carries the wall clock, and these registers are flat and must rebuild to the same bytes.
 claim() {  # claim REGISTRY KEY <<< spec-json
-  local reg="$1" key="$2" spec; spec="$(mktemp)"
+  local reg="$1" key="$2" spec env id; spec="$(mktemp)"; env="$(mktemp)"
   cat > "$spec"
-  "$NEKTON" claim "$spec" "$key" --add --registry "$reg" >/dev/null
-  rm -f "$spec"
+  id=$("$NEKTON" claim "$spec" "$key" "$env" | awk '$1=="claim"{print $2}')
+  mkdir -p "$reg"
+  python3 -c 'import json,sys; print(json.dumps({"claimId": sys.argv[1], "envelope": json.load(open(sys.argv[2]))}))' "$id" "$env" >> "$reg/claims.jsonl"
+  rm -f "$spec" "$env"
 }
+
+# What each step is and why it was done: a description (dcterms:description) and a rationale
+# (ep-plan:hasRationale), signed by whoever ran the step. The lens's story viewer shows the
+# description as the step's headline and the rationale under "Why this way?".
+describe() {  # describe REGISTRY KEY BY WHEN FOTON DESCRIPTION RATIONALE
+  local reg="$1" key="$2" by="$3" when="$4" foton="$5"
+  jq -n --arg f "$foton" --arg v "$6" --arg by "$by" --arg w "$when" \
+    '{subject:[{hash:$f}],predicate:"http://purl.org/dc/terms/description",object:{value:$v},by:$by,when:$w}' | claim "$reg" "$key"
+  jq -n --arg f "$foton" --arg v "$7" --arg by "$by" --arg w "$when" \
+    '{subject:[{hash:$f}],predicate:"https://w3id.org/ep-plan#hasRationale",object:{value:$v},by:$by,when:$w}' | claim "$reg" "$key"
+}
+N_STATION="$W/reg/station/nekton"
+ST=(describe "$N_STATION" "$W/keys/station.key" "Palmer Field Station" "2026-02-20T10:00:00Z")
+"${ST[@]}" "$FOTON_ANON" \
+  "Removes the two columns that identify an animal: its name and its ring number." \
+  "The named records stay with the ethics committee. Only the file without them is released."
+"${ST[@]}" "$FOTON_COMPLETE" \
+  "Keeps the animals whose bill length, bill depth and species were all recorded." \
+  "An animal with one of the three missing cannot be placed on the bill plot."
+"${ST[@]}" "$FOTON_POOLED" \
+  "Figure 1: bill depth against bill length for all animals together, with a straight-line fit and its correlation." \
+  "The report's question: do penguins with longer bills have shallower ones?"
+"${ST[@]}" "$FOTON_FLIPPER" \
+  "Figure 2: body mass against flipper length for all animals, with a straight-line fit." \
+  "A plain check that the measurements behave as expected before the bill analysis is read."
+describe "$N_ETHICS" "$W/keys/ethics.key" "Animal Welfare and Ethics Committee" "2026-03-02T10:30:00Z" "$FOTON_RECHECK" \
+  "The committee runs the station's anonymisation again, on the named records it holds." \
+  "To check that the released file is exactly what anonymising the source gives, without releasing the source."
 
 claim "$N_ETHICS" "$W/keys/ethics.key" <<JSON
 { "subject": [{"hash": "$FOTON_RECHECK"}],
@@ -196,6 +229,10 @@ claim "$N_REVIEW" "$W/keys/reviewer.key" <<JSON
   "by": "Reviewer 2",
   "when": "2026-05-11T07:55:00Z" }
 JSON
+
+describe "$N_REVIEW" "$W/keys/reviewer.key" "Reviewer 2" "2026-05-11T08:10:00Z" "$FOTON_SPECIES" \
+  "Figure 1 again, with a separate line for each of the three species." \
+  "The species differ in size. Pooling groups that differ can turn a relationship around, so the review asked for it split."
 
 claim "$N_REVIEW" "$W/keys/reviewer.key" <<JSON
 { "subject": [{"hash": "$FOTON_SPECIES"}],
@@ -250,8 +287,8 @@ src,dst=sys.argv[1],sys.argv[2]
 out=[]
 for f in sorted(glob.glob(os.path.join(src,"plankton","objects","sha256","*.json"))):
     out.append(json.load(open(f)))
-for f in sorted(glob.glob(os.path.join(src,"nekton","objects","*.jsonl"))):
-    out += [json.loads(l) for l in open(f) if l.strip()]
+f=os.path.join(src,"nekton","claims.jsonl")
+if os.path.exists(f): out += [json.loads(l) for l in open(f) if l.strip()]
 with open(dst,"w") as fh:
     json.dump(out,fh,indent=2); fh.write("\n")
 print("  %-16s %d record(s)" % (os.path.basename(src), len(out)))
