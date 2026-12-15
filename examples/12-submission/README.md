@@ -48,7 +48,7 @@ Each org vouches for its own staff with a `sec:controller` Verifiable Credential
    authored `--environment <normalizer-spectrum> --env-ref <image>`, and that spectrum is qualified by
    its own reference corpus (banner-laden -> canonical pairs it must reproduce). The `--via <normalizer>`
    potential now commits to *which* qualified normalizer ran, not just a command string.
-5. **The review scope** (04/05/11). `nekton seed` opens a scope; two independent reviewers each sign a
+5. **The review scope** (04/05/11). `nekton seed` opens a scope; two distinct reviewers each sign a
    `qa:reviewed=pass` (with report PDF evidence), chained `prev -> prev` and sealed by one **head**.
    Editing any earlier claim breaks the chain. A general approval reuses schema.org
    (`schema:AcceptAction`). Residual risk is accepted explicitly with `qa:risk-accepted`.
