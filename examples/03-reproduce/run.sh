@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 03 - reproduce: record a computation, then independently RE-DERIVE its output and prove it matches.
+# 03 - reproduce: record a computation, then RE-DERIVE its output yourself and show it matches.
 # plankton compares by hash: identical bytes -> L0 (byte-identical reproduction); anything else -> none.
 set -euo pipefail
 cd "$(dirname "$0")"

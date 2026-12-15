@@ -108,7 +108,7 @@ expect_fail "a foton with an ambiguous computation identity" plankton reuse "$W/
 
 echo
 echo "The cache answers 'was this asked?'. Example 03 answers 'do two results match?' and"
-echo "example 17 answers 'how many INDEPENDENT signers got this same output?'. Three different"
+echo "example 17 answers 'how many DISTINCT signers got this same output?'. Three different"
 echo "questions; only the last two are about trust."
 echo
 snapshot 16-reuse-cache "$KEYS" --reg "$PLANKTON_DIR"

@@ -38,7 +38,7 @@ plankton reproduces $(plankton hash result.txt) $(plankton hash result_rerun.txt
 **L0** means byte-identical — the strongest reproduction *level*. Be clear on what this demo does and
 does not show: because we recreated the bytes in this same script, `plankton reproduces` is comparing the
 output **to itself** (hence the caveat the tool prints). That proves the *mechanism* — a pure, unforgeable
-hash compare. Genuine *independent* reproduction is a **separate party** signing an `nk:reproduces` claim
+hash compare. Reproduction by someone else is a **different signer** signing an `nk:reproduces` claim
 that *their own* run produced the same output hash ([example 12](../12-submission/) does exactly that).
 
 **3. Prove it is not just always saying yes.** Tamper with the output and try again:
