@@ -24,12 +24,12 @@ plankton reproductions --trust-keys keys/ <hash of whales.svg>
 
 ## 3. Two people review it, in a scope of its own
 
-michael owns the review. Before anything else, he signs in the parent scope **who is who**: ana and
+michael owns the review. Before anything else, he signs in the parent scope **who is who**: SheR and
 ben are `prov:Person`, llm is a `prov:SoftwareAgent`. A key is only a key; which keys count as people is
 his decision, and it is on the record.
 
 Then the review scope: seed, then the **rule** (the hash of `four-eyes.rq`, the query that will decide),
-anchored in the parent before anyone reviews. ana and ben approve, and what they approve is named by
+anchored in the parent before anyone reviews. SheR and ben approve, and what they approve is named by
 hash: the run (the foton) and the llm's description and rationale (their claim ids, hashes of the exact
 texts). Each is one signed approval. If the llm changes its description later, that is a new claim,
 and no approval covers it. The seal (the review's head) goes back
@@ -67,38 +67,38 @@ that does not verify, a rule that does not hold or a review without verdicts say
 
 ```
 foton,fotonVerified,ruleAnchored,approvalsByPeople,rejects,textsOnFoton,reviewers,fourEyesPeopleOnly
-…/a02917ea…,yes,yes,2,0,2,"ana approve, ben approve",yes
+…/a02917ea…,yes,yes,2,0,2,"SheR approve, ben approve",yes
 ```
 
 `textsOnFoton` counts the texts said about the foton (its description and rationale), the ones under
 review, not the texts someone approved. The verdict is a foton over those inputs. Run the check again
 and plankton compares the bytes: **L0**.
 
-The script ends with four rehearsals that are not in the graph, and each must say no. ana and the llm
+The script ends with four rehearsals that are not in the graph, and each must say no. SheR and the llm
 approve:
 
 ```
-…/a02917ea…,yes,yes,1,0,2,"llm approve (not counted: software agent), ana approve",no
+…/a02917ea…,yes,yes,1,0,2,"SheR approve, llm approve (not counted: software agent)",no
 ```
 
-ana and ben approve the run, but not the texts:
+SheR and ben approve the run, but not the texts:
 
 ```
-…/a02917ea…,yes,yes,0,0,2,"ana approve (not counted: did not cover the description and rationale), ben approve (not counted: …)",no
+…/a02917ea…,yes,yes,0,0,2,"SheR approve (not counted: did not cover the description and rationale), ben approve (not counted: …)",no
 ```
 
 The llm runs a review of its own: it seeds the review scope, writes the rule, anchors it in the parent
 and declares itself a person there. None of that is michael's word:
 
 ```
-…/a02917ea…,yes,no,1,0,2,"ana approve, llm approve (not counted: software agent)",no
+…/a02917ea…,yes,no,1,0,2,"llm approve (not counted: software agent), SheR approve",no
 ```
 
 michael declares the llm a person by mistake, and the llm approves its own run. Whoever signed the foton
 does not count, person or not:
 
 ```
-…/a02917ea…,yes,yes,1,0,2,"ana approve, llm approve (not counted: signed the foton)",no
+…/a02917ea…,yes,yes,1,0,2,"SheR approve, llm approve (not counted: signed the foton)",no
 ```
 
 One approval per item rather than one claim with three subjects, so each is its own signed statement and

@@ -4,7 +4,7 @@
 #   1. llm (an agent session with its own key) runs whales.R and writes the step's description and
 #      rationale. Same key: the record shows which session ran what and said what about it.
 #   2. michael, a person, reruns it: same bytes, same foton, his signature lands on it: ↻2.
-#   3. ana and ben review it, in a review scope of its own. michael, who owns the review, first says
+#   3. SheR and ben review it, in a review scope of its own. michael, who owns the review, first says
 #      which keys are people and which is an agent; the rule is anchored in the parent before anyone
 #      reviews; the seal of the finished review goes back into the parent.
 #   4. Is the review valid? four-eyes.rq decides, in Oxigraph: four eyes, people only, nobody approving
@@ -26,7 +26,7 @@ source ../../lib/common.sh
 
 W=.work; D="$PWD/$W"
 rm -rf "$W"; mkdir -p "$W/keys" "$W/run" "$W/check"
-for who in llm michael ana ben; do plankton keygen "$W/keys/$who" --seed "$(demoseed "$who")" >/dev/null 2>&1; done
+for who in llm michael SheR ben; do plankton keygen "$W/keys/$who" --seed "$(demoseed "$who")" >/dev/null 2>&1; done
 mkdir -p trust; cp "$W"/keys/*.pub trust/      # the keys we trust: public halves only, committed
 export OXIGRAPH="oxigraph/oxigraph@sha256:10677fb643f8c5a7bfb03dd8f7971c79a84b01e795c24201c8cfa12fd569f1c0"
 K(){ echo "$W/keys/$1.key"; }
@@ -76,7 +76,7 @@ public(){
   local d; for d in "$@"; do declare michael "${d%%:*}" "${d##*:}"; done
 }
 # who is who: michael says which keys are people and which is an agent. Without it, nobody counts.
-public "$D/public" llm:SoftwareAgent ana:Person ben:Person
+public "$D/public" llm:SoftwareAgent SheR:Person ben:Person
 # review <name> <who:verdict...>   -> the review scope's deliveries, in $W/<name>.deliveries
 # OWNER (default michael) seeds the review scope, writes the rule, anchors and seals it
 review(){
@@ -127,7 +127,7 @@ check(){
     "${ins[@]}" --out "$C/verdict.csv" --sign "$(K michael)" --add --print-id 2>/dev/null > "$C/foton.txt"
   echo "$fr $ts $ps $rs" > "$C/inputs"
 }
-review review-whales ana:approve ben:approve
+review review-whales SheR:approve ben:approve
 
 echo "== 4. is the review valid? one query decides, plankton records it"
 check review-whales
@@ -141,20 +141,20 @@ echo
 snapshot 18-run-rerun-review "$D/keys" --reg "$PLANKTON_DIR" --reg "$NEKTON_DIR" --reg "$PUBD" --reg "$D/review-whales"
 
 # after the snapshot, and on a copy of the parent, so the graph and the committed inputs show only the real review
-echo "-- rehearsal: ana and the llm approve; the llm's approval does not count"
+echo "-- rehearsal: SheR and the llm approve; the llm's approval does not count"
 cp -r "$PUBD" "$D/rehearsal-public"; PUBD="$D/rehearsal-public"
-review review-llm ana:approve llm:approve
+review review-llm SheR:approve llm:approve
 check review-llm
-echo "-- rehearsal: ana and ben approve the run only, not the texts; neither approval counts"
-RUN_ONLY=1 review review-runonly ana:approve ben:approve
+echo "-- rehearsal: SheR and ben approve the run only, not the texts; neither approval counts"
+RUN_ONLY=1 review review-runonly SheR:approve ben:approve
 check review-runonly
 echo "-- rehearsal: the llm runs a review of its own: it seeds the review scope, anchors its rule in the parent"
-echo "   and says there that it is a person; ana and the llm approve. Only michael's word counts in the parent"
+echo "   and says there that it is a person; SheR and the llm approve. Only michael's word counts in the parent"
 declare llm llm Person
-OWNER=llm review review-byllm ana:approve llm:approve
+OWNER=llm review review-byllm SheR:approve llm:approve
 check review-byllm
-echo "-- rehearsal: michael declares the llm a person by mistake; the llm approves its own run with ana."
+echo "-- rehearsal: michael declares the llm a person by mistake; the llm approves its own run with SheR."
 echo "   Whoever signed the foton (the llm ran it, michael reran it) does not count, person or not"
-public "$D/rehearsal-mistake" llm:Person ana:Person ben:Person
-review review-ownrun ana:approve llm:approve
+public "$D/rehearsal-mistake" llm:Person SheR:Person ben:Person
+review review-ownrun SheR:approve llm:approve
 check review-ownrun
