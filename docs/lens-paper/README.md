@@ -27,7 +27,7 @@ step. The lens shows the description as the step's headline and the rationale on
 ./build.sh --serve 8413    # …and serve docs/ so you can look at it
 ```
 
-Needs `Rscript`, and `plankton` and `nekton` on `PATH` (or `$PLANKTON` / `$NEKTON`).
+Needs `Rscript`, `jq`, and `plankton` and `nekton` on `PATH` (or `$PLANKTON` / `$NEKTON`).
 Everything is reproducible: keys from fixed seeds, animal names from
 `set.seed(1999)`, claim timestamps from `--when`, and R's `svg()` device writes
 byte-identical output for the same input. Two runs give the same tree, on the

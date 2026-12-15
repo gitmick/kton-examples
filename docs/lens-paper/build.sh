@@ -44,6 +44,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 command -v Rscript >/dev/null || { echo "missing: Rscript" >&2; exit 1; }
+command -v jq      >/dev/null || { echo "missing: jq" >&2; exit 1; }
 PLANKTON="${PLANKTON:-$(command -v plankton || true)}"
 NEKTON="${NEKTON:-$(command -v nekton || true)}"
 [[ -x "${PLANKTON:-}" && -x "${NEKTON:-}" ]] || {
