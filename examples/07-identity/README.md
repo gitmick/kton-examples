@@ -18,10 +18,10 @@ out where that form is defined, in [How identity works in kton](#how-identity-wo
 public key: it *is* the cryptographic identity.
 
 ```
-nekton keygen opus ; nekton keygen sonnet
-OPUS=$(nekton keyid opus.pub)          # the id claims carry, asked for rather than parsed out
-SONNET=$(nekton keyid sonnet.pub)
-echo "$OPUS $SONNET"          # e.g. <opus keyid> <sonnet keyid>
+nekton keygen model-a ; nekton keygen model-b
+MODEL_A=$(nekton keyid model-a.pub)          # the id claims carry, asked for rather than parsed out
+MODEL_B=$(nekton keyid model-b.pub)
+echo "$MODEL_A $MODEL_B"          # e.g. <model-a keyid> <model-b keyid>
 ```
 
 **2. Each model signs a claim with its key.** A claim spec is a small JSON file. (`nk:` is kton's
@@ -29,37 +29,37 @@ native namespace, `https://kton.dev/v/`; the kernel stores the predicate as an o
 interprets it.) `--add` files each claim as it signs it.
 
 ```
-cat > opus.spec.json <<'JSON'
+cat > model-a.spec.json <<'JSON'
 { "subject":[{"uri":"urn:result:auc"}], "predicate":"nk:assessed",
   "object":{"value":"AUC is within the expected range"},
-  "by":"claude-opus-4-8", "when":"2026-07-16T00:00:00Z" }
+  "by":"model-a-1.0", "when":"2026-07-16T00:00:00Z" }
 JSON
-cat > sonnet.spec.json <<'JSON'
+cat > model-b.spec.json <<'JSON'
 { "subject":[{"uri":"urn:result:auc"}], "predicate":"nk:assessed",
   "object":{"value":"AUC looks plausible"},
-  "by":"claude-sonnet-5", "when":"2026-07-16T00:00:00Z" }
+  "by":"model-b-2.0", "when":"2026-07-16T00:00:00Z" }
 JSON
-nekton claim opus.spec.json   opus.key   --add
-nekton claim sonnet.spec.json sonnet.key --add
+nekton claim model-a.spec.json model-a.key --add
+nekton claim model-b.spec.json model-b.key --add
 ```
 
 **3. Trace which claims came from which model, by keyid.**
 
 ```
-nekton by signer "$OPUS"
-# sha256:...  predicate=nk:assessed  by=claude-opus-4-8  declared-keyid=<opus keyid> (unverified)
-nekton by signer "$SONNET"
-# sha256:...  predicate=nk:assessed  by=claude-sonnet-5  declared-keyid=<sonnet keyid> (unverified)
+nekton by signer "$MODEL_A"
+# sha256:...  predicate=nk:assessed  by=model-a-1.0  declared-keyid=<model-a keyid> (unverified)
+nekton by signer "$MODEL_B"
+# sha256:...  predicate=nk:assessed  by=model-b-2.0  declared-keyid=<model-b keyid> (unverified)
 ```
 
 That is the whole mechanism: **give a model a key, and every claim it makes is attributable to that
-key.** `by=claude-opus-4-8` is a self-asserted *label*, anyone could type it; the keyid is the
+key.** `by=model-a-1.0` is a self-asserted *label*, anyone could type it; the keyid is the
 cryptographic fact.
 
 ## Part 2 - binding a key to a named model (attested)
 
-Part 1 shows *that* a key made a claim, not *who* the key is. Who says keyid `$OPUS` really belongs to
-`claude-opus-4-8`? An **authority** signs an identity claim ABOUT the key. That claim is a lightweight
+Part 1 shows *that* a key made a claim, not *who* the key is. Who says keyid `$MODEL_A` really belongs to
+`model-a-1.0`? An **authority** signs an identity claim ABOUT the key. That claim is a lightweight
 **Verifiable Credential**: *this key `sec:controller` this principal*. Two decisions make it merge with
 the rest of the graph:
 
@@ -73,8 +73,8 @@ the rest of the graph:
 ```
 nekton keygen deployer
 # the key's IRI is its full content hash; keyid = its first 16 hex
-KEYIRI="https://kton.dev/o/$(python3 -c "import hashlib;print(hashlib.sha256(bytes.fromhex(open('opus.pub').read().strip())).hexdigest())")"
-printf '{"subject":[{"uri":"%s"}],"predicate":"https://w3id.org/security#controller","object":{"id":"model:anthropic/claude-opus-4-8"},"by":"CN=Deployment","when":"2026-07-16T00:00:00Z"}' \
+KEYIRI="https://kton.dev/o/$(python3 -c "import hashlib;print(hashlib.sha256(bytes.fromhex(open('model-a.pub').read().strip())).hexdigest())")"
+printf '{"subject":[{"uri":"%s"}],"predicate":"https://w3id.org/security#controller","object":{"id":"model:example-lab/model-a-1.0"},"by":"CN=Deployment","when":"2026-07-16T00:00:00Z"}' \
   "$KEYIRI" > identity.spec.json
 nekton claim identity.spec.json deployer.key --add
 nekton about "$KEYIRI"
@@ -123,7 +123,7 @@ bash run.sh
 ## See it
 
 The viewer colours records by their signer. Crucially, a signer's **label is the principal from its
-signed `sec:controller` claim where one exists** - so the opus key shows as `claude-opus-4-8` (what the
+signed `sec:controller` claim where one exists** - so the model-a key shows as `model-a-1.0` (what the
 deployer *signed*), not a site-operator keyfile name. A key with no such binding falls back to its
 keyfile label, which is a site label, not attested - the difference the whole example is about. One
 caveat the viewer cannot show in a single label: it renders the *claimed* principal from the signed
