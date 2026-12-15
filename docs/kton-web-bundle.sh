@@ -3,12 +3,15 @@
 # the kernel wasm, and BUNDLE.json recording the commit, the wasm recipe and every file's sha256.
 # kton-web's bundles/build.mjs does the work; this only gets it a clean checkout and a wasm.
 #   ./kton-web-bundle.sh <bundle>[,<bundle>…] <out> [kton-web checkout] [commit]
+# The checkout is the third argument, or $KTON_WEB.
 # The wasm is built from the kernel commit kton-web pins, with wasm/build.sh (-trimpath, so no build
 # paths). Its bytes depend on the Go release; CI builds with the one BUNDLE.json names. To use CI's
 # build instead, set KTON_WASM to a directory holding its runtime-wasm artifact for that commit.
 set -euo pipefail
 BUNDLES="$1"; OUT="$2"
-KW="${3:-/mnt/c/dev/git-repos/kton-web}"; REV=$(git -C "$KW" rev-parse "${4:-HEAD}^{commit}")
+KW="${3:-${KTON_WEB:-}}"
+[ -n "$KW" ] || { echo "which kton-web checkout? give it as the third argument or set KTON_WEB" >&2; exit 1; }
+REV=$(git -C "$KW" rev-parse "${4:-HEAD}^{commit}")
 command -v node >/dev/null || { echo "missing: node" >&2; exit 1; }
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 
@@ -24,6 +27,9 @@ else
   ( cd "$T/kw" && KTON_SRC="$T/kton" GOFLAGS=-buildvcs=false sh wasm/build.sh full >/dev/null )
 fi
 
+# replace only an earlier bundle (or nothing): never a directory this script did not write
+if [ -e "$OUT" ] && [ -n "$(ls -A "$OUT")" ] && [ ! -f "$OUT/BUNDLE.json" ]; then
+  echo "$OUT exists and holds no BUNDLE.json - not replacing it" >&2; exit 1; fi
 rm -rf "$OUT"
 node "$T/kw/bundles/build.mjs" "$BUNDLES" "$OUT" --rev "$REV"
 node "$T/kw/bundles/build.mjs" --check "$OUT"
