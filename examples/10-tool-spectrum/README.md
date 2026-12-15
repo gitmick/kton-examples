@@ -44,9 +44,9 @@ Open the graph and every node is re-verified in your browser (Ed25519/DSSE, gree
 
 - the **reference run** and the **candidate run** are two foton nodes, both fanning out from the same
   `pk.csv` fixture and test script (shared source nodes) - so you can see both actually ran.
-- a **`reproduces` claim** links the candidate run to the reference run, labelled **`L0`** (identical)
-  or **`L1`** (only after the normalizer). That label is the answer to "identical or normalized?",
-  drawn on the edge.
+- a **`reproduces` claim** about the reference run names the candidate run (`reproducedBy`) and its
+  level, **`L0`** (identical) or **`L1`** (only after the normalizer, which the claim names, as kton
+  SPEC §9 asks). That label is the answer to "identical or normalized?", drawn on the edge.
 - for `test-predict`, two **`normalize.sh` fotons** sit between the raw runs and the canonical form -
   the normalization is a real recorded step, not a hand-wave.
 - a **`qualifies-as` claim** carries a **`spectrum`** edge to the tool-spectrum node and a

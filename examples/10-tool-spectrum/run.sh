@@ -87,11 +87,13 @@ CHECK=$(plankton author --cmd "plankton spectrum check mypkg-1.2.0-suite" \
 echo "  fulfilment recorded as a reproducible foton (commits to the candidate result hashes): $CHECK"
 
 echo; echo "############ STAGE E: record the fulfilment so the GRAPH shows it ############"
-# per test: a reproduces claim from the candidate foton to the reference foton, LABELLED by level.
+# per test: a reproduces claim in kton SPEC §9's shape: subject the reproduced (reference) foton,
+# reproducedBy the candidate foton, its level, and at L1 the normalizer potential it was compared under.
+# Without level (and, at L1, normalizer) the claim is ill-formed and a reader does not count it.
 for t in $TESTS; do
-  if [ "${CANDOUT[$t]}" = "${REFOUT[$t]}" ]; then LEVEL[$t]="L0"; else LEVEL[$t]="L1"; fi
-  printf '{"subject":[{"hash":"%s"}],"predicate":"https://kton.dev/v/reproduces","object":{"%s":{"hash":"%s"}},"why":"candidate %s reproduces reference at %s","by":"CN=Lab","when":"2026-07-16T00:00:00Z"}' \
-    "${CANDID[$t]}" "${LEVEL[$t]}" "${REFID[$t]}" "$t" "${LEVEL[$t]}" > "$W/rep-$t.spec.json"
+  if [ "${CANDOUT[$t]}" = "${REFOUT[$t]}" ]; then LEVEL[$t]="L0"; NORM=""; else LEVEL[$t]="L1"; NORM=",\"normalizer\":\"$POT\""; fi
+  printf '{"subject":[{"hash":"%s"}],"predicate":"https://kton.dev/v/reproduces","object":{"level":"%s","reproducedBy":{"hash":"%s"}%s},"why":"candidate %s reproduces reference at %s","by":"CN=Lab","when":"2026-07-16T00:00:00Z"}' \
+    "${REFID[$t]}" "${LEVEL[$t]}" "${CANDID[$t]}" "$NORM" "$t" "${LEVEL[$t]}" > "$W/rep-$t.spec.json"
   nekton claim "$W/rep-$t.spec.json" "$KEYS/lab.key" "$W/rep-$t.dsse.json" --add >/dev/null
   printf "  %-13s candidate reproduces reference at %s\n" "$t" "${LEVEL[$t]}"
 done
