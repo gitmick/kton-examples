@@ -4,7 +4,7 @@
  *
  *   ?src=<url>      a .nekton.jsonl (a subnekton, or the unscoped nekton) - repeat it, or a comma
  *                   list. Each file stays its own source: nothing is merged before it is read,
- *                   because a subnekton is only valid with its whole chain (core/chain.js).
+ *                   because a subnekton is only valid with its whole chain (base/graph/chain.js).
  *                   A plankton object file may be named too; its fotons only give names to hashes.
  *   ?keys= ?names=  keys.json / names.json, as the lens and the graph take them. A run (a foton) gives its
  *                   command and file names only if its id is its content and a key in ?keys= signed it;
@@ -20,7 +20,7 @@
  * only from statements whose signature verifies; a signer is named only from a verified signature.
  */
 import { loadKton } from "../../runtime/kton.js";
-import { recordsFromText } from "../../core/registry.js";
+import { recordsFromText } from "../../base/source/registry.js";
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));

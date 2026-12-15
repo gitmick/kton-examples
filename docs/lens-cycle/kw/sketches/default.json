@@ -1,4 +1,5 @@
 {
+  "view": "kton-web/view@1",
   "name": "default",
   "label": "Standardsicht",
   "note": "Ein Sketch, keine Norm. Die Terme hier sind die, die in data/ tatsächlich vorkommen (gemessen über 19 Fixtures). Ein Korpus mit anderem Vokabular bringt seinen eigenen Sketch mit - das Element ändert sich dafür nicht.",
@@ -159,7 +160,7 @@
       "note": "der gxp-Namensraum ist ein Datenfehler; hier aufgefangen, damit er nicht als unbekannt erscheint, statt ihn zu zementieren"
     }
   ],
-  "_groupings": "Gruppierungen, deklariert wie alles andere. core/grouping.js kennt keine davon eingebaut ausser Art, Beteiligter und Signierer - was eine Domaene sonst gruppieren will, steht hier.",
+  "_groupings": "Gruppierungen, deklariert wie alles andere. base/graph/grouping.js kennt keine davon eingebaut ausser Art, Beteiligter und Signierer - was eine Domaene sonst gruppieren will, steht hier.",
   "groupings": [
     {
       "id": "herkunftswurzel",
@@ -179,7 +180,7 @@
     "verified",
     "signer"
   ],
-  "_questions": "Benannte Fragen, geschrieben in derselben Algebra wie die fünf eingebauten (core/query.js): from / walk / where / as. Nichts ist nach id bevorzugt - 'Verfeinerungen' unten ist wörtlich dieselbe Form wie 'Auswirkung', nur eine andere Kante, und 'verortet, ungeprüft' zeigt, dass mehrere Bedingungen eine Frage ergeben.",
+  "_questions": "Benannte Fragen, geschrieben in derselben Algebra wie die fünf eingebauten (base/graph/query.js): from / walk / where / as. Nichts ist nach id bevorzugt - 'Verfeinerungen' unten ist wörtlich dieselbe Form wie 'Auswirkung', nur eine andere Kante, und 'verortet, ungeprüft' zeigt, dass mehrere Bedingungen eine Frage ergeben.",
   "questions": [
     {
       "id": "unlocated",

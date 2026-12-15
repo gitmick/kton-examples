@@ -44,8 +44,8 @@ const DEFAULT_LABELS = {
     flattened: 'gruppiert - der Kegel ist dafür flachgelegt',
 };
 
-import { indexGraph, cone } from '../../core/nav.js';
-import { groupList } from '../../core/grouping.js';
+import { indexGraph, cone } from '../../base/graph/nav.js';
+import { groupList } from '../../base/graph/grouping.js';
 
 export function mountCompass(root, opts) {
     const { graph, binding, onIntent = () => {}, actions = () => [], labels = {} } = opts;
@@ -53,7 +53,7 @@ export function mountCompass(root, opts) {
     const DIRECTIONS = binding.directions;
     const perspectives = opts.perspectives || {};
 
-    /* The SAME index the graph viewer walks (core/nav.js). The compass built its own adjacency,
+    /* The SAME index the graph viewer walks (base/graph/nav.js). The compass built its own adjacency,
        which was a second copy of a two-line thing - and worse, it kept it in Maps where the shared
        walks index plain objects, so a cone computed over there could not have run here at all.
        Self-loops are dropped at read time, not at index time: they are no journey, but the index is
@@ -172,7 +172,7 @@ export function mountCompass(root, opts) {
     /**
      * The cone: the same direction, followed further.
      *
-     * It is NOT a second traversal - core/nav.js does the walking, the compass only decides how to
+     * It is NOT a second traversal - base/graph/nav.js does the walking, the compass only decides how to
      * show it. A provenance cone is a DAG, so a shared input reappears under every consumer: a
      * repeat is marked and not expanded again, and `distinct` says how many things are really
      * there. "37 Zeilen, 12 verschieden" is the honest sentence; 37 rows alone would read as 37

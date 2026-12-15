@@ -1,4 +1,4 @@
-import { edgeTerm } from '../../core/config.js';
+import { edgeTerm } from '../../base/graph/config.js';
 
 /**
  * The kton binding — every protocol word the compass would otherwise have to learn.

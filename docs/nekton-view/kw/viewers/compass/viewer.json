@@ -36,7 +36,7 @@
     "record-view": { "subject": ["foton", "file", "claim"], "binds": { "focus": "subject" }, "intents": ["navigate", "graph", "open"] }
   },
   "handover": {
-    "v3": "a frame with no ?union=: kton:ready, then kton:request graph@1 after the first kton:set (core/leaf.js)",
+    "v3": "a frame with no ?union=: kton:ready, then kton:request graph@1 after the first kton:set (base/compose/leaf.js)",
     "static": "?union=<url> with sibling keys.json/names.json, or the fixture picker"
   }
 }

@@ -1,4 +1,5 @@
 {
+  "view": "kton-web/view@1",
   "name": "qm",
   "label": "Qualitätsmanagement",
   "note": "Der QMS-Korpus (explorer/korpus): Aufzeichnungen, Freigaben, Schulung, Geltungsbereiche. Die qmso:*-Terme sind die echten Prädikate dieses Korpus. Ein dritter Sketch neben pmx und default - der Unterschied ist ausschliesslich diese Datei, kein Element wurde angefasst.",

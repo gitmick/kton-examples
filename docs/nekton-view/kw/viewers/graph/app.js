@@ -39,12 +39,12 @@ const pcol=p=>css(partColor[p]||"--dim");
 const clip=(s,n)=>s&&s.length>n?s.slice(0,n)+"…":s;
 
 let _wasmReady=false, NAV=null, REG=null, VS=null, HOST=null, BRIDGE=null, QS=null, GRP=null, LAY=null, JOIN=null, SEL=null, PRF=null, ANNO=null;
-// What this viewer shows (core/profile.js): ?view=, or set by a host. ANN: per step, its command,
-// description and rationale (core/annotate.js); FULLH: short file hash -> full one, for actions.
+// What this viewer shows (base/graph/profile.js): ?view=, or set by a host. ANN: per step, its command,
+// description and rationale (base/graph/annotate.js); FULLH: short file hash -> full one, for actions.
 let PROF=null, ANN=new Map(), FULLH=new Map();
 // the multi-selection (prof().select.multi): node ids of steps, and full foton ids for the host
 let SELSET=new Set(), FOTONID=new Map(), SELM=null;
-// step-to-step relations from verified claims (parent-step, based-on) - core/annotate.js
+// step-to-step relations from verified claims (parent-step, based-on) - base/graph/annotate.js
 let RELS=[], NAMES_ALL={}, PANEL_AT_START=new URLSearchParams(location.search).get("panel")!=="closed";
 // closed only until the reader first touches the page: loading may enter the explorer more than once
 if(!PANEL_AT_START) document.addEventListener("pointerdown",()=>{ PANEL_AT_START=true; },{once:true,capture:true});
@@ -64,8 +64,8 @@ function kindsHidden(){ const h=new Set((prof().graph.hide||[]).filter(x=>String
   return h; }
 function applyChrome(){ const c=prof().chrome; for(const k of Object.keys(c)) document.body.classList.toggle("no-"+k, !c[k]);
   document.body.dataset.view=prof().preset; }
-// ?select=: the records come from a store, a portion at a time (core/select.js), not as a whole
-// union.json. RECORDED is a recorder's graph to join with whatever is signed (core/join.js).
+// ?select=: the records come from a store, a portion at a time (base/source/select.js), not as a whole
+// union.json. RECORDED is a recorder's graph to join with whatever is signed (base/graph/join.js).
 let STORE=null, RECORDED=null;
 // The records the drawn graph was built from (a union's JSON text). Focus-by-file-hash reads the
 // statements in here; a graph a host built arrives without them, so it stays "[]" there.
@@ -85,18 +85,18 @@ let CONTRACTED=null, VIEW="attested", GRAPH_PATH=null;
 // below this line had to change when the viewer moved out of the protocol repo.
 // the shared modules, without the wasm: enough to draw a graph someone else already built
 async function loadModules(){
-  NAV = await import("../../core/nav.js");        // the shared walks; load() awaits this before any render
-  REG = await import("../../core/registry.js");   // reads BOTH store shapes - see the note there
-  VS  = await import("../../core/viewstate.js");  // the URL is the state both viewers share
-  HOST= await import("../../core/host.js");       // an embedding verticle can steer this view
-  LAY = await import("../../core/layout.js");     // placement is declared, not hard-coded
-  QS  = await import("../../core/questions.js"); // the named questions, shared with the compass
-  GRP = await import("../../core/grouping.js");  // one grouping key, shared with the compass
-  JOIN= await import("../../core/join.js");      // recorded + signed in one graph, by file hash
-  SEL = await import("../../core/select.js");    // a portion of a store instead of the whole union
-  PRF = await import("../../core/profile.js");   // what to show: a preset plus overrides, settable by a host
-  ANNO= await import("../../core/annotate.js");  // a step's command, description and rationale
-  SELM= await import("../../core/selection.js"); // several steps selected: set, read and translated
+  NAV = await import("../../base/graph/nav.js");        // the shared walks; load() awaits this before any render
+  REG = await import("../../base/source/registry.js");   // reads BOTH store shapes - see the note there
+  VS  = await import("../../base/graph/viewstate.js");  // the URL is the state both viewers share
+  HOST= await import("../../base/compose/host.js");       // an embedding verticle can steer this view
+  LAY = await import("../../base/graph/layout.js");     // placement is declared, not hard-coded
+  QS  = await import("../../base/graph/questions.js"); // the named questions, shared with the compass
+  GRP = await import("../../base/graph/grouping.js");  // one grouping key, shared with the compass
+  JOIN= await import("../../base/graph/join.js");      // recorded + signed in one graph, by file hash
+  SEL = await import("../../base/source/select.js");    // a portion of a store instead of the whole union
+  PRF = await import("../../base/graph/profile.js");   // what to show: a preset plus overrides, settable by a host
+  ANNO= await import("../../base/graph/annotate.js");  // a step's command, description and rationale
+  SELM= await import("../../base/graph/selection.js"); // several steps selected: set, read and translated
 }
 async function initWasm(){ if(_wasmReady) return;
   const { loadKton } = await import("../../runtime/kton.js");
@@ -226,7 +226,7 @@ function buildG(union,keys,names,recorded){
   markUntrusted(G, keys);
   if(G.locators){ const base=Object.values(RECSRC)[0]; for(const k in G.locators) G.locators[k]=[...new Set([].concat(G.locators[k]).map(u=>/^[a-z][a-z0-9+.-]*:/i.test(u)||!base?u:(()=>{ try{ return new URL(u,base).href; }catch{ return u; } })()))]; }
   // a recorder's graph next to the union: join by output hash. Only labels move across; the
-  // verdicts are the wasm's, and a step only the recorder saw stays unverified (core/join.js).
+  // verdicts are the wasm's, and a step only the recorder saw stays unverified (base/graph/join.js).
   if(recorded) G=JOIN.joinGraphs(G, recorded);
   if(recorded && !recordedShown()) G=dropRecorded(G);
   buildLoc(union); buildClaimFacets(union); CUR_UNION=union;
@@ -413,11 +413,12 @@ async function load(){
       // the shared modules the render path uses (NAV for the walks, QS for countFor on a node
       // panel, GRP for grouping, VS for state). The browser loads them in initWasm; a verticle skips
       // initWasm, so load them here before drawing - otherwise the first node panel throws on QS.
-      NAV = await import("./nav.js");
-      QS  = await import("./questions.js");
-      GRP = await import("./grouping.js");
-      LAY = await import("./layout.js");
-      VS  = await import("./viewstate.js");
+      // (The verticle's flat bundle resolves these by file name, so they name the real paths.)
+      NAV = await import("../../base/graph/nav.js");
+      QS  = await import("../../base/graph/questions.js");
+      GRP = await import("../../base/graph/grouping.js");
+      LAY = await import("../../base/graph/layout.js");
+      VS  = await import("../../base/graph/viewstate.js");
       // the graph is a file the host built (resource:read), not kton:graph - so this viewer shows
       // data whether or not the kton-ops mcp-tool is mounted
       const gp=(window.improveHost.launch&&window.improveHost.launch.graph)||"/pmx/graph.json";
@@ -609,7 +610,7 @@ async function filesFromDrop(dt){
 async function buildFromFiles(files){
   const canHash=!!(window.crypto&&crypto.subtle&&crypto.subtle.digest);   // needs https or localhost
   const keys={}, pubName={};
-  // core/registry.js knows both store shapes: plankton keeps one object per file, a nekton scope is
+  // base/source/registry.js knows both store shapes: plankton keeps one object per file, a nekton scope is
   // one JSONL subnekton. Parsing every file as a single JSON object - which is what stood here -
   // silently skipped every subnekton: measured 68 of 2032 records on a current corpus, 1964 claims
   // gone, and the page still drew a convincing lineage-only graph.
@@ -684,7 +685,7 @@ function personOf(p){ const m=/^(.*?)-claims(\s\(self\))?$/.exec(String(p)); ret
 function index(){
   Object.assign(G, NAV.indexGraph(G));      // adjacency both ways - one copy, shared with the compass
   { let recs=[]; try{ recs=JSON.parse(CUR_UNION); }catch{}     // steps' command/description/rationale, from
-    ANN=ANNO.annotations(G, recs); FULLH=ANNO.fullHashes(recs); FOTONID=SELM.fotonIds(recs); RELS=ANNO.relationEdges(G, recs); } // verified claims only (core/annotate.js)
+    ANN=ANNO.annotations(G, recs); FULLH=ANNO.fullHashes(recs, G); FOTONID=SELM.fotonIds(recs); RELS=ANNO.relationEdges(G, recs); } // verified claims only (base/graph/annotate.js)
   // one PERSON per identity: cockpit signs claims with "<id>-claims", runs with "<id>" - same holder
   for(const n of G.nodes) if(n.participant) n.participant=personOf(n.participant);
   // a file belongs to nobody: a recorder join can hand it the console session that read it, which
@@ -703,7 +704,7 @@ function index(){
   { const named=[...new Set(Object.values(NAMES_ALL||{}))].sort(), order=[...named, ...G._parts.filter(p=>!named.includes(p))];
     G._parts.forEach(p=>partColor[p]=PAL[order.indexOf(p)%PAL.length]); }
   // The types this corpus actually has. It used to be the literal ["foton","claim","source","ref"],
-  // which is the very sin core/config.js warns about: right for one corpus and wrong for every
+  // which is the very sin base/graph/config.js warns about: right for one corpus and wrong for every
   // other. In /qm two thirds of the named things are `entity` - SOPs, findings, CAPAs - and the
   // literal filtered every one of them out of the drawing, silently.
   G._types=[...new Set(G.nodes.map(n=>n.type))].sort();
@@ -813,7 +814,7 @@ function renderClaims(){ const P=$("#fPred").value, V=$("#fVal").value, S=$("#fS
 }
 // stories 3,4 - a whole-graph question answered as a list (absence / coverage over fotons)
 function renderView(kind){ const out=$("#viewout"); if(!out) return; if(out.dataset.k===kind){ out.innerHTML=""; out.dataset.k=""; return; } out.dataset.k=kind;
-  // the worklists live in core/questions.js; a sketch can add its own by naming a predicate
+  // the worklists live in base/graph/questions.js; a sketch can add its own by naming a predicate
   const q=QS.BUILTIN.find(x=>x.id===(kind==="review"?"signoff":"repro"));
   const r=QS.ask(G,q); const list=r.list; let head;
   if(kind==="review") head=`<b>${r.head.missing}</b> of ${r.head.of} fotons have <b>no approval</b> — the sign-off worklist`;
@@ -827,7 +828,7 @@ function firstNodeOf(part){ const ns=G.nodes.filter(n=>n.participant===part&&n.t
   ns.sort((a,b)=>((G.in[b.id]||[]).length)-((G.in[a.id]||[]).length)); return (ns[0]||G.nodes.find(n=>n.participant===part)).id; }
 
 /* ===== EXPLORER (pedigree, layered DAG) ===== */
-// The pedigree / reach / claims primitives moved to ../../core/nav.js: the compass walks the same
+// The pedigree / reach / claims primitives moved to ../../base/graph/nav.js: the compass walks the same
 // cone, and a second traversal would be a second answer to "what does this rest on". What stays here
 // is the shape the call sites below already expect - including pedigree's .trunc/.total side channel,
 // which the controls read to say "capped 250 of 2000" instead of quietly showing a slice.
@@ -866,7 +867,7 @@ function fotonsWith(pred, value){ return NAV.fotonsWith(G,pred,value); }
 function fotonsLacking(pred, value){ return NAV.fotonsLacking(G,pred,value); }
 
 // story 5 - aggregate the claims ABOUT a node into a trust card (approve/reject tally, reproduced?, roles).
-// story 5 - the aggregate now comes from core/questions.js so the compass shows the same tally.
+// story 5 - the aggregate now comes from base/graph/questions.js so the compass shows the same tally.
 // Only the LOOK stays here: a card is a rendering decision, and the graph and the compass are
 // allowed to disagree about it while agreeing about the numbers.
 function trustCard(id){
@@ -974,7 +975,7 @@ function layoutAndRun(){
   } else ex.contractedAway=0;
 
   // The derived layer, and only the part of it that a LINE is the right shape for. `as` came out of
-  // how the references spread (core/projection.js): a field that puts 250 strokes onto two people is
+  // how the references spread (base/graph/projection.js): a field that puts 250 strokes onto two people is
   // an attribute, not a picture, and drawing it is how the canvas became a texture in the first
   // place. What is not drawn is COUNTED - a filter that hides silently is why "is this everything?"
   // had no answer.
@@ -1142,7 +1143,7 @@ function collapseRuns(nodes, edges, keep, expand){
 // groupRuns: contract each CONNECTED RUN of same-participant nodes into one group node, preserving
 // lineage. a-a-b-a-a-b-b -> a-b-a-b (two 'a' runs stay separate because a 'b' sits between them).
 // Sources (datasets/code) never group. Union-find over edges between same-participant non-source nodes.
-// The contraction moved to core/grouping.js, generalised past `participant`: the compass needs the
+// The contraction moved to base/graph/grouping.js, generalised past `participant`: the compass needs the
 // same KEY for grouping lists, and two answers to "which group is this in" would drift. The
 // adjacency rule went with it and is the part that matters - contracting a RUN of someone's
 // consecutive steps says what happened, while grouping all their work into one blob asserts
@@ -1330,7 +1331,7 @@ function nodeName(n){
 function isLandmark(n){ const c=(VIEW==="contracted"&&CONTRACTED)||null; return !!(c&&c.roles&&c.roles[n.id]); }
 function marksOf(id){ return (VIEW==="contracted" && CONTRACTED && CONTRACTED.marks && CONTRACTED.marks[id]) || []; }
 // key / base / final as small chips under a step, and a checkmark when it passed QC - read from
-// verified claims (core/annotate.js), in every view
+// verified claims (base/graph/annotate.js), in every view
 function stepBadges(ctx,n,r){ const a=ANN.get(n.id); if(!a) return;
   if(a.qc&&a.qc.length){ const bx=n.x-r*0.78,by=n.y-r*0.78; ctx.fillStyle=css("--ok"); ctx.beginPath(); ctx.arc(bx,by,7.5,0,7); ctx.fill();
     ctx.strokeStyle=css("--panel"); ctx.lineWidth=1.5; ctx.stroke(); ctx.fillStyle="#0b0f18"; ctx.font="bold 10px ui-sans-serif"; ctx.textAlign="center"; ctx.textBaseline="middle"; ctx.fillText("✓",bx,by+0.5); }
@@ -1519,7 +1520,7 @@ function openNode(id){ const p=$("#panel"); const gn=ex&&ex._byId&&ex._byId.get(
     :n.origin==="signed"?` <span class="badge" title="no recorded step produced this file">signed only</span>`:``;
   const meta=isSrc?`<div class="kv">external input - referenced by content hash; not a signed record.</div>`
     :n.origin==="recorded"?`<div class="kv"><span class="badge vno" title="the recorder saw this step; no signed record has its outputs">recorded only - not signed</span></div>`
-    :`<div class="kv">${origin?origin.trim()+"<br>":""}signer <code>${esc(n.signer||"?")}</code> <span class="badge ${n.verified?'vok':'vno'}">${n.verified?"✓ verified":n.pkgSigned?`signed by admitted package ${esc(n.pkgSigned)}${n.pkgChecked?", signature checked":""} (not a trust tier)`:n.untrusted?"signer not in the trusted keys":"unverified"}</span>${n.repro>1?` <span class="badge vok" title="distinct signers that produced this exact output (↻N)">↻${n.repro} reproduced</span>`:``}${n.signers?`<br>co-signed by ${n.signers.map(k=>`<code>${esc((G.nodes.find(x=>x.signer===k&&x.participant)||{}).participant||k)}</code>`).join(", ")} - the same work, re-run and signed on this one record`:``}</div>`;
+    :`<div class="kv">${origin?origin.trim()+"<br>":""}signer <code>${esc(n.signer||"?")}</code> <span class="badge ${n.verified?'vok':'vno'}">${n.verified?"✓ verified":n.pkgSigned?`signed by admitted package ${esc(n.pkgSigned)}${n.pkgChecked?", signature checked":""} (not a trust tier)`:n.untrusted?"signer not in the trusted keys":"unverified"}</span>${n.repro>1?` <span class="badge vok" title="distinct signers that produced this exact output (↻N)">↻${n.repro} reproduced</span>`:``}${n.signers&&n.signers.some(k=>k!==n.signer)?`<br>co-signed by ${n.signers.filter(k=>k!==n.signer).map(k=>`<code>${esc((G.nodes.find(x=>x.signer===k&&x.participant)||{}).participant||NAMES_ALL[k]||k)}</code>`).join(", ")} - the same work, re-run and signed on this one record`:``}</div>`;
   const qOf=id=>QS.BUILTIN.find(q=>q.id===id);   // counts on the buttons - same questions the compass asks
   const linN=n.type==="foton"?QS.countFor(G,qOf("inputs"),n.id):0, impN=n.type==="foton"?QS.countFor(G,qOf("impact"),n.id):0;
   const PP=prof().panel, an=stepInfo(n);
