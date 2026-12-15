@@ -21,7 +21,7 @@ cd "$(dirname "$0")"
 # its own history: the run's bytes (whales.R, whales.svg) at the first line, the records the verdict
 # reads at the second. At that release, drop both lines and regenerate with the suite's pin.
 : "${KTON_RAW_COMMIT:=23fd4136142f9373f4faef8804c55fe11748a699}"
-: "${KTON_RECORDS_COMMIT:=57ebabaebe692c3111d53ff276a04927e4a7a0dd}"
+: "${KTON_RECORDS_COMMIT:=0763e5dbbfec87e8aaeaffa7c85b384b67152fc6}"
 source ../../lib/common.sh
 
 W=.work; D="$PWD/$W"
