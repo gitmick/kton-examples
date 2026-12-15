@@ -80,7 +80,7 @@ for rec in union:
             if iri and principal:
                 bindings[iri] = principal
 
-def short(principal):  # did:web:host/people/analyst -> analyst ; model:anthropic/claude-opus-4-8 -> claude-opus-4-8
+def short(principal):  # did:web:host/people/analyst -> analyst ; model:example-lab/model-a-1.0 -> model-a-1.0
     return principal.rstrip("/").split("/")[-1].split(":")[-1] or principal
 
 # 3. keys + names: the label is the SIGNED principal where a binding exists, else the keyfile label.
