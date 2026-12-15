@@ -16,6 +16,10 @@ Four registries, four things a reader can be:
 
 The last is a change of role, not another source. A reviewer cannot switch it on.
 
+Every step says what it does and why it was done, in a sentence each: a description
+(`dc:description`) and a rationale (`ep-plan:hasRationale`), signed by whoever ran the
+step. The lens shows the description as the step's headline and the rationale on demand.
+
 ## Rebuilding
 
 ```
@@ -26,7 +30,10 @@ The last is a change of role, not another source. A reviewer cannot switch it on
 Needs `Rscript`, and `plankton` and `nekton` on `PATH` (or `$PLANKTON` / `$NEKTON`).
 Everything is reproducible: keys from fixed seeds, animal names from
 `set.seed(1999)`, claim timestamps from `--when`, and R's `svg()` device writes
-byte-identical output for the same input. Two runs give the same tree.
+byte-identical output for the same input. Two runs give the same tree, on the
+same R installation: another one can draw the figures with other bytes, and then the
+figures' hashes and the fotons naming them change. Claims do not depend on R. A claim is
+signed from its text, key and timestamp alone, so the same claim always has the same bytes.
 
 `src/` holds what is not generated: the CC0 source data and the R scripts.
 `files/`, `figures/`, `ethics/`, `reviewer/` and `reg/` are all output.
