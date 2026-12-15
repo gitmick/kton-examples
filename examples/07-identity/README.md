@@ -39,7 +39,7 @@ cat > model-b.spec.json <<'JSON'
   "object":{"value":"AUC looks plausible"},
   "by":"model-b-2.0", "when":"2026-07-16T00:00:00Z" }
 JSON
-nekton claim model-a.spec.json   model-a.key   --add
+nekton claim model-a.spec.json model-a.key --add
 nekton claim model-b.spec.json model-b.key --add
 ```
 
