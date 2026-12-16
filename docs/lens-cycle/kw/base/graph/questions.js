@@ -3,14 +3,14 @@
  *
  * A depth control is general and useless: nobody walks up to a corpus and asks for depth three.
  * They ask "what was this built from", "what breaks if this is wrong", "what still needs signing
- * off". The graph viewer already had five such questions - it called them stories - expressed over
- * the same walks in base/graph/nav.js. They live here so the compass can ask them too, so a sketch can
- * add its own, and so the switch between viewers can carry the QUESTION rather than a number.
+ * off". They are a view configuration's (sketches/*.json `questions`); this module is how they are
+ * asked, so the compass and the graph viewer answer them alike, and the switch between viewers can
+ * carry the QUESTION rather than a number.
  *
  * Each question says where it stands (`at`) and is WRITTEN IN THE SAME ALGEBRA a sketch writes
  * (base/graph/query.js): from / walk / where / as. Nothing here is special-cased by id, which is the only
  * way "a domain brings its own questions" is a built thing rather than a claimed one. If the algebra
- * cannot express one of these five, the algebra is wrong - not the question.
+ * cannot express a question, the algebra is wrong - not the question.
  *
  *   at 'node'   needs somewhere to stand      at 'graph'  a whole-corpus question
  *
@@ -20,46 +20,13 @@
  */
 
 import { run } from "./query.js";
-
-/** Lineage only: these two questions are about derivation, and a claim would muddy them. */
-const LINEAGE = "builds-on";
+import { WELL_FORMED_REPRODUCES as NAV_WELL_FORMED_REPRODUCES } from "./nav.js";
 
 /**
- * kton SPEC §9's reader rule, as data: a reproduces claim is well-formed only with its level, and at
- * L1 only with the normalizer it was compared under. An ill-formed one is not counted as a
- * reproduction, here or in the coverage list.
+ * kton SPEC §9's reader rule lives in the base now (nav.js claimMatch applies it to every reproduces
+ * claim, whatever a question says); re-exported for configurations and tools that name it.
  */
-export const WELL_FORMED_REPRODUCES = [{ level: ["L0", "L2"] }, { level: "L1", normalizer: "*" }];
-
-export const BUILTIN = [
-    {
-        id: "inputs", label: "Herkunft", gloss: "woraus das gebaut wurde - alle Eltern, nicht ein Pfad",
-        at: "node", axis: "l", mode: "lin",
-        from: "node", walk: { dir: "up", edges: [LINEAGE] }, as: "cone",
-    },
-    {
-        id: "impact", label: "Auswirkung", gloss: "was davon abhängt - was bricht, wenn das falsch ist",
-        at: "node", axis: "l", mode: "imp",
-        from: "node", walk: { dir: "down", edges: [LINEAGE] }, as: "cone",
-    },
-    {
-        id: "trust", label: "Bilanz", gloss: "wer was dazu gesagt hat: Prüfungen, Reproduktionen, Rollen",
-        at: "node", from: "node", as: "card",
-        tally: [
-            { id: "approve", pred: "reviewedBy", value: ["approve", "accept"] },
-            { id: "reject", pred: "reviewedBy", value: "reject" },
-            { id: "reproducedBy", pred: "reproduces", fields: WELL_FORMED_REPRODUCES, distinct: "signer" },
-        ],
-    },
-    {
-        id: "signoff", label: "braucht Freigabe", gloss: "Läufe ohne Zustimmung - die Arbeitsliste",
-        at: "graph", from: "fotons", where: [{ lacks: { pred: "reviewedBy", value: "approve" } }], as: "list",
-    },
-    {
-        id: "repro", label: "Reproduktionsabdeckung", gloss: "bestätigt gegen unbestätigt",
-        at: "graph", from: "fotons", where: [{ lacks: { pred: "reproduces", fields: WELL_FORMED_REPRODUCES } }], as: "list",
-    },
-];
+export const WELL_FORMED_REPRODUCES = NAV_WELL_FORMED_REPRODUCES;
 
 /** How many nodes a cone question reaches - cheap, and what a button needs to show a count. */
 export function countFor(G, q, node) {
@@ -70,8 +37,8 @@ export function countFor(G, q, node) {
 /**
  * Ask a question.
  *
- * This is now a thin layer over base/graph/query.js: the five built-ins are written in the same algebra a
- * sketch writes, so nothing here branches on an id. What is left is the shape the viewers already
+ * A thin layer over base/graph/query.js: questions are written in the algebra a configuration
+ * writes, so nothing here branches on an id. What is left is the shape the viewers already
  * expect - `head` for a worklist, the named tallies for a card - which is presentation vocabulary,
  * not a second way to compute an answer.
  */
@@ -94,15 +61,14 @@ export function ask(G, q, { node = null, depth = Infinity, budget = 400 } = {}) 
 }
 
 /**
- * The catalogue for a sketch: the built-ins plus whatever the domain adds.
+ * The catalogue for a view configuration: its questions, and nothing built in (ADR-001 step 5).
  *
- * A sketch adds a worklist by naming a predicate, not by writing code - "welche SOPs sind nicht
- * freigegeben" is the same shape as "which fotons lack sign-off", and the difference between two
- * domains should stay data. See sketches/*.json.
+ * The five that used to live here (inputs, impact, trust, signoff, repro) are written in the
+ * configurations (sketches/*.json) in the same algebra; a domain names its own worklist by naming a
+ * predicate, not by writing code. A question without `at`, `from` or `as` is a worklist over fotons.
  */
 export function catalogue(spec) {
-    const extra = (spec && spec.questions) || [];
-    const byId = new Map(BUILTIN.map((q) => [q.id, q]));
-    for (const q of extra) byId.set(q.id, { at: "graph", from: "fotons", as: "list", ...byId.get(q.id), ...q });
+    const byId = new Map();
+    for (const q of (spec && spec.questions) || []) byId.set(q.id, { at: "graph", from: "fotons", as: "list", ...byId.get(q.id), ...q });
     return [...byId.values()];
 }

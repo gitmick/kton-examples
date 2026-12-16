@@ -43,7 +43,7 @@ export function brokerSource({ callOp, unionPath, sketch }) {
 
 /**
  * From Node, straight at the REST API. `resource` may be a PATH ("/pmx/union.json") or the ids from
- * verticle/corpus.json; a path costs one lookup to resolve, an id is direct.
+ * a host's corpus list; a path costs one lookup to resolve, an id is direct.
  */
 export function restSource({ host, api = "/repository/api/v1", user = "admin", pass = "admin",
                              unionPath, ids, sketch, fetchImpl }) {
@@ -79,7 +79,7 @@ export function restSource({ host, api = "/repository/api/v1", user = "admin", p
         catch { return fallback; }
     };
 
-    // ids may be keyed by bare name (union) or by filename (union.json) - verticle/corpus.json uses
+    // ids may be keyed by bare name (union) or by filename (union.json) - a host's corpus list may use
     // the filenames, because that is what the folder listing calls them
     const pick = (k) => ids && (ids[k] || ids[k + ".json"]);
     return async () => {

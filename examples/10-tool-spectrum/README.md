@@ -40,7 +40,7 @@ test-predict  -> sha256:467e..   [DIFFERS (volatile line)]             candidate
 
 ## What you see in the graph
 
-Open the graph and every node is re-verified in your browser (Ed25519/DSSE, green ring). Per test:
+Open the graph and every node is re-verified in your browser (Ed25519/DSSE, a green outline). Per test:
 
 - the **reference run** and the **candidate run** are two foton nodes, both fanning out from the same
   `pk.csv` fixture and test script (shared source nodes) - so you can see both actually ran.

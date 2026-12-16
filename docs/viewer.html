@@ -149,7 +149,7 @@
       <div class="legbody">
         <div class="row"><span class="dot" style="background:#889"></span>foton&nbsp;<span class="sq" style="background:#889"></span>claim&nbsp;<span class="dot" style="background:#cfd8e6"></span>dataset</div>
         <div class="row"><span class="sw" style="border-color:var(--dim)"></span>builds-on&nbsp;<span class="sw" style="border-color:var(--about);border-top-style:dashed"></span>about</div>
-        <div class="row"><span style="color:var(--ok)">◎</span>bright ring = signature verifies (the KEY) · colour = participant</div>
+        <div class="row"><span style="color:var(--ok)">◎</span>bright outline = signature verifies (the KEY) · colour = participant</div>
         <div class="row"><span class="idun" style="border:0">name<span class="idmark">unverified&nbsp;id</span></span> = a key label, not an authenticated identity (no trusted-authority sec:controller)</div>
       </div>
     </div>
@@ -450,7 +450,7 @@ function showDropUI(){
   $("#overview").innerHTML=`<div id="drop" class="drop">
     <h2>View your own records</h2>
     <p>Drop the object files from one or more <b>plankton</b> and <b>nekton</b> registries here
-      (<code>objects/&hellip;/*.json</code>), plus any <code>*.pub</code> keys to draw the verified ring.
+      (<code>objects/&hellip;/*.json</code>), plus any <code>*.pub</code> keys to check the signatures (a verified node gets a bright outline).
       No build step and nothing is uploaded - the union is assembled in your browser, exactly like a
       multi-source read: several registries converge on one graph by content hash.</p>
     <div class="picks">
@@ -465,7 +465,7 @@ function showDropUI(){
     try{ const b=await buildFromFiles(files);
       if(!b.n){ msg.textContent="No records found - drop registry object files (JSON with a fotonId or claimId)."; return; }
       renderGraph(b.union,b.keys,b.names);
-      if(b.noHash) $("#stats").insertAdjacentHTML("beforeend",'<span class="bad">served over http: the verified ring needs https or localhost</span>');
+      if(b.noHash) $("#stats").insertAdjacentHTML("beforeend",'<span class="bad">served over http: checking signatures needs https or localhost</span>');
     }catch(e){ msg.textContent="Could not read: "+(e&&e.message||e); } };
   $("#pick").onchange =e=>go([...e.target.files]);
   $("#pickf").onchange=e=>go([...e.target.files]);

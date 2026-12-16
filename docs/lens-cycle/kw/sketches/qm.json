@@ -45,7 +45,19 @@
     { "id": "term", "label": "Aussageart", "by": "term" }
   ],
 
+  "_questions_builtin": "inputs, impact, trust, signoff and repro used to be built into base/graph/questions.js; ADR-001 step 5 moved them here. kton SPEC §9 (a reproduces claim counts only with its level) is the base's and holds without being written here.",
+
   "questions": [
+
+    {"id": "inputs", "label": "Herkunft", "gloss": "woraus das gebaut wurde - alle Eltern, nicht ein Pfad", "at": "node", "axis": "l", "mode": "lin", "from": "node", "walk": {"dir": "up", "edges": ["builds-on"]}, "as": "cone"},
+
+    {"id": "impact", "label": "Auswirkung", "gloss": "was davon abhängt - was bricht, wenn das falsch ist", "at": "node", "axis": "l", "mode": "imp", "from": "node", "walk": {"dir": "down", "edges": ["builds-on"]}, "as": "cone"},
+
+    {"id": "trust", "label": "Bilanz", "gloss": "wer was dazu gesagt hat: Prüfungen, Reproduktionen, Rollen", "at": "node", "from": "node", "as": "card", "tally": [{"id": "approve", "pred": "reviewedBy", "value": ["approve", "accept"]}, {"id": "reject", "pred": "reviewedBy", "value": "reject"}, {"id": "reproducedBy", "pred": "reproduces", "distinct": "signer"}]},
+
+    {"id": "signoff", "label": "braucht Freigabe", "gloss": "Läufe ohne Zustimmung - die Arbeitsliste", "at": "graph", "from": "fotons", "where": [{"lacks": {"pred": "reviewedBy", "value": "approve"}}], "as": "list"},
+
+    {"id": "repro", "label": "Reproduktionsabdeckung", "gloss": "bestätigt gegen unbestätigt", "at": "graph", "from": "fotons", "where": [{"lacks": {"pred": "reproduces"}}], "as": "list"},
     { "id": "nicht-freigegeben", "label": "ohne Freigabe", "at": "graph",
       "gloss": "Aufzeichnungen, zu denen keine Freigabe vorliegt",
       "from": "fotons", "where": [{ "lacks": { "pred": "approved" } }], "as": "list" },
@@ -61,5 +73,45 @@
     "freigaben":    { "label": "Freigaben",     "only": ["freigabe"] },
     "schulung":     { "label": "Schulung",      "only": ["schulung"] },
     "geltungsbereiche": { "label": "Geltungsbereiche", "only": ["geltungsbereich"] }
-  }
+  },
+
+
+  "layouts": [
+
+    {"id": "lineage", "label": "Abstammung", "by": "layers", "dx": 210, "dy": 60, "wrap": 0, "orient": "lr", "note": "layers left to right, one layer per column - the shape for a narrow, deep chain"},
+
+    {"id": "breit", "label": "breite Ebenen", "by": "layers", "dx": 210, "dy": 60, "wrap": 14, "orient": "lr", "note": "wie lineage, aber eine Ebene mit vielen Knoten klappt in einen Block statt in ein Band"},
+
+    {"id": "hoch", "label": "hochkant", "by": "layers", "dx": 76, "dy": 96, "wrap": 10, "orient": "tb", "note": "layers top to bottom - for a narrow, tall window"},
+
+    {"id": "entwicklung", "label": "Modellentwicklung", "by": "layers", "dx": 96, "dy": 300, "wrap": 6, "orient": "tb", "note": "parents above children: a model development reads top to bottom (run001 → … → run064)"},
+
+    {"id": "baum", "label": "top to bottom", "by": "layers", "dx": 170, "dy": 280, "orient": "tb", "route": "orthogonal", "note": "everything top to bottom - data, the steps, a step based on another directly below it, the deliverables - a step based on another runs down, across, down; the data flow runs as curves"},
+
+    {"id": "fluss-baum", "label": "Fluss mit Modellbaum", "by": "mixed", "dx": 300, "dy": 150, "tdx": 330, "tdy": 170, "route": "orthogonal", "note": "the data flow left to right (data → runs → deliverables), only the model tree (parent-step) top to bottom"}
+
+  ],
+
+  "defaultLayout": "breit",
+  "layoutFor": { "portrait": "hoch", "tree": "fluss-baum" },
+  "_marks": "Marks, step relations and objections, as words of this configuration (ADR-001 step 5b; base/graph/annotate.js used to carry them). `as` says how a viewer draws one: marks final, base, dropped, qc; relations tree, adapted, approves, rejects.",
+  "marks": {
+    "key-step":     "key",
+    "base-model":   { "label": "base",         "as": "base" },
+    "final-model":  { "label": "final",        "as": "final" },
+    "not-followed": { "label": "not followed", "as": "dropped" },
+    "qc-passed":    { "label": "QC",           "as": "qc" },
+    "model-role":   { "values": {
+      "key":          "key",
+      "base":         { "label": "base",         "as": "base" },
+      "final":        { "label": "final",        "as": "final" },
+      "not-followed": { "label": "not followed", "as": "dropped" } } }
+  },
+  "relations": {
+    "parent-step":    { "label": "based on",            "as": "tree" },
+    "based-on":       { "label": "adapted from",        "as": "adapted" },
+    "review-valid":   { "label": "reviewed · valid",     "as": "approves" },
+    "review-invalid": { "label": "reviewed · not valid", "as": "rejects" }
+  },
+  "objections": ["not", "reject", "rejects", "invalid", "object", "objects", "objection", "fail", "fails", "wrong", "dispute", "disputes"]
 }

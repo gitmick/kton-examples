@@ -50,6 +50,25 @@ a{color:var(--accent)}
 .files{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px}.files .lbl{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
 .fchip{font-family:var(--mono);font-size:12.5px;border:1px solid var(--hair2);border-radius:4px;padding:1px 7px;background:#fafafa;overflow-wrap:anywhere;color:var(--fg);text-decoration:none}
 .fchip.out{background:#eef5fd;border-color:#b6d0ee}.fchip.focus{outline:2px solid var(--accent)}.arr{color:var(--muted)}
+/* every file of a step, its hash, and a short look inside: rows, lines, the picture; or why not */
+.flist{margin-top:10px;display:grid;gap:8px}
+.fgrp{display:grid;gap:6px;min-width:0}.fgrp>.lbl{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.frow{border:1px solid var(--hair);border-radius:6px;padding:6px 8px;background:#fafafa;min-width:0}
+.frow.out{background:#f5f9fe;border-color:#cfe0f3}.frow.focus{outline:2px solid var(--accent)}
+.fhead{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
+.fname{font-family:var(--mono);font-size:12.5px;overflow-wrap:anywhere}
+.frow .hash{font-family:var(--mono);font-size:11.5px;color:var(--muted)}.frow .alg{opacity:.7}
+.fprev{margin-top:5px;font-size:12px;min-width:0}
+.fprev.none{color:var(--warn);background:var(--warn-bg);border-radius:4px;padding:4px 7px}
+.fprev .wait{color:var(--muted)}.fprev.none .wait{color:var(--warn)}
+.fprev pre{margin:0;font:11.5px/1.4 var(--mono);background:#fff;border:1px solid var(--hair);border-radius:4px;padding:4px 7px;overflow-x:auto;white-space:pre}
+.fprev .tbl{overflow-x:auto;background:#fff;border:1px solid var(--hair);border-radius:4px}
+.fprev table{border-collapse:collapse;font:11.5px/1.35 var(--mono);white-space:nowrap}
+.fprev th,.fprev td{padding:2px 7px;border-bottom:1px solid var(--hair);text-align:left}.fprev th{font-weight:600;background:#f3f3f1}
+.fprev tr:last-child td{border-bottom:0}
+.fprev .more{color:var(--muted);font-size:11px;margin-top:3px}
+.fimg{display:block;max-width:100%;max-height:120px;border:1px solid var(--hair);border-radius:4px;background:#fff}
+@container (min-width:500px){.flist{grid-template-columns:1fr 1fr;align-items:start}}
 .st{margin-top:10px;background:#f6f6f6;border-left:3px solid #c4c4c4;padding:8px 10px;font-size:14px}
 .st.obj{background:var(--warn-bg);border-left-color:#d08a1e}
 .stc{font-size:12px;font-weight:600;color:#444;margin-right:6px}.st.obj .stc{color:var(--warn)}

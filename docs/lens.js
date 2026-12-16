@@ -13,9 +13,9 @@
  * and mark your plots:  <img class="lens" src="fig1.svg">   (or any <img data-kton>)
  *
  * Badge states (a plot with NO badge is simply unknown to your planktons - the page stays clean):
- *   green  ring - verified here (signature re-checked) AND your bytes are the recorded bytes
- *   amber  ring - known & content matches, but this browser can't do Ed25519 (open to verify)
- *   grey   ring - known by hash, shown without a key to verify against
+ *   green lens badge - verified here (signature re-checked) AND your bytes are the recorded bytes
+ *   amber lens badge - known & content matches, but this browser can't do Ed25519 (open to verify)
+ *   grey  lens badge - known by hash, shown without a key to verify against
  *   ↻N counter - reproduced: N distinct signers produced these exact bytes (the more, the stronger the corroboration)
  */
 (function () {
