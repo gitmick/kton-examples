@@ -5,12 +5,13 @@
 import { loadKton } from "../../runtime/kton.js";
 import { recordsFromText } from "../../base/source/registry.js";
 import { build } from "./story-model.js";
+import { sketchUrl } from "../../base/graph/viewconfig.js";
+import { esc, typeOf, render } from "./preview.js";
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const list = (k) => params.getAll(k).flatMap((v) => v.split(",")).map((s) => s.trim()).filter(Boolean);
 
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const initial = (name) => esc((String(name).match(/[A-Za-z0-9]/) || ["?"])[0].toUpperCase());
 const base = (name) => String(name).split("/").pop();
 // a locator is fetched only over https, or from this page's own origin (a relative one); data:,
@@ -39,7 +40,13 @@ async function load() {
   const kton = await loadKton({ profile: "full" });
   const graph = kton.buildGraph(JSON.stringify(records), JSON.stringify(keys), JSON.stringify(names));
   if (graph.error) throw new Error(graph.error);
-  return { graph, records, names, regs: unions.length };
+  // the view configuration (?sketch=): its words for marks, versions and objections. One that does
+  // not load is said, not silently replaced by nothing
+  let sketch = null, sketchFrom = "";
+  const at = sketchUrl(params.get("sketch"), location.href);
+  if (params.get("sketch") && !at) throw new Error(`?sketch=${params.get("sketch")}: not a name in sketches/, an https URL or this site`);
+  if (at) { sketch = await fetchJson(at.url); sketchFrom = at.from; }
+  return { graph, records, names, regs: unions.length, sketch, sketchFrom };
 }
 
 // ---- drawing ------------------------------------------------------------------------------------------
@@ -51,23 +58,74 @@ const fileChip = (f, out, focus) =>
 // the hash says whether what came back is the file (see checkPreviews)
 const img = (f, alt) => f && f.url && safeUrl(f.url)
   ? `<img data-src="${esc(safeUrl(f.url))}" data-hash="${esc(f.full)}" alt="${esc(alt)}">` : "";
-const TYPES = { svg: "image/svg+xml", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp" };
+const hex = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
+const MAX = 20 << 20;   // a preview fetches the whole file to check its hash; past this it is not tried
+// the bytes at a locator, once per address, and whether they are the file: the hash decides, not the address
+const got = new Map();
+function bytesOf(url, want) {
+  const k = url + " " + want;
+  if (!got.has(k)) got.set(k, (async () => {
+    const r = await fetch(url);
+    if (!r.ok) return { err: "its address did not answer" };
+    if (+r.headers.get("content-length") > MAX) return { err: "too large to preview here" };
+    // read as a stream, so a file whose size the server does not say is not read past the cap
+    const parts = []; let n = 0;
+    const rd = r.body ? r.body.getReader() : null;
+    if (rd) for (;;) {
+      const { done, value } = await rd.read();
+      if (done) break;
+      n += value.byteLength;
+      if (n > MAX) { rd.cancel(); return { err: "too large to preview here" }; }
+      parts.push(value);
+    }
+    const buf = rd ? await new Blob(parts).arrayBuffer() : await r.arrayBuffer();
+    if (buf.byteLength > MAX) return { err: "too large to preview here" };
+    const h = hex(await crypto.subtle.digest("SHA-256", buf));
+    if (!want || !h.startsWith(want.toLowerCase())) return { err: "the bytes at its address are not this file (another sha256), so they are not shown" };
+    return { buf };   // a short hash is the full one's prefix
+  })().catch(() => ({ err: "its address did not answer" })));
+  return got.get(k);
+}
+
+// one file of a step: its name and hash, and below them what is in it - a few rows, the first lines,
+// the picture - or, when no record here gives an address, that its bytes are not available to you
+function fileRow(f, out, focus, shown = false) {   // shown: the card already draws this picture large
+  const at = f.url && safeUrl(f.url);
+  const hash = `<span class="hash" title="sha256 ${esc(f.full)}"><span class="alg">sha256 </span>${esc(f.full.slice(0, 8))}…</span>`;
+  const by = f.by && f.by.length ? ` It is named by ${f.by.map((n) => esc(n) + "'s key").join(" and ")}.` : "";
+  const body = !at ? `<div class="fprev none">Not available to you: these records name it by its hash only, with no address.${by}</div>`
+    : f.kind && !shown ? `<div class="fprev" data-src="${esc(at)}" data-hash="${esc(f.full)}" data-kind="${esc(f.kind)}" data-name="${esc(base(f.name))}"><span class="wait">checking its bytes…</span></div>`
+    : "";
+  return `<div class="frow${out ? " out" : ""}${f.hash === focus ? " focus" : ""}"><div class="fhead"><span class="fname">${esc(base(f.name))}</span>${hash}</div>${body}</div>`;
+}
+
+
 async function checkPreviews(root) {
-  const hex = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
   const drop = (im) => { const p = im.closest(".prev, .thumb"); (p || im).remove(); };
-  await Promise.all([...root.querySelectorAll("img[data-src]")].map(async (im) => {
-    try {
-      const r = await fetch(im.dataset.src);
-      if (!r.ok) return drop(im);
-      const buf = await r.arrayBuffer(), want = im.dataset.hash.toLowerCase();
-      const got = hex(await crypto.subtle.digest("SHA-256", buf));
-      if (!want || !got.startsWith(want)) return drop(im);   // a short hash is the full one's prefix
-      const type = TYPES[(im.dataset.src.split(/[?#]/)[0].split(".").pop() || "").toLowerCase()];
-      if (!type) return drop(im);
-      im.src = URL.createObjectURL(new Blob([buf], { type }));
-      im.removeAttribute("data-src"); im.dataset.checked = "sha256";
-    } catch { drop(im); }
-  }));
+  const imgs = [...root.querySelectorAll("img[data-src]")].map(async (im) => {
+    const { buf } = await bytesOf(im.dataset.src, im.dataset.hash);
+    const type = typeOf(im.dataset.src);
+    if (!buf || !type) return drop(im);
+    im.src = URL.createObjectURL(new Blob([buf], { type }));
+    im.removeAttribute("data-src"); im.dataset.checked = "sha256";
+  });
+  // a file's preview fetches the whole file (its hash needs every byte): only once its row comes near
+  // the screen, so a long story on a phone does not download every dataset it names
+  const fill = async (el) => {
+    const { buf, err } = await bytesOf(el.dataset.src, el.dataset.hash);
+    const html = buf ? render(el, buf) : "";
+    if (html) { el.innerHTML = html; el.dataset.checked = "sha256"; }
+    else if (err) { el.innerHTML = `<span class="wait">Not shown: ${esc(err)}.</span>`; el.classList.add("none"); }
+    else el.remove();   // bytes that are the file, of a kind with no preview (not text, not a picture we draw)
+    el.removeAttribute("data-src");
+  };
+  const boxes = [...root.querySelectorAll(".fprev[data-src]")];
+  if (typeof IntersectionObserver !== "function") return Promise.all([...imgs, ...boxes.map(fill)]);
+  const io = new IntersectionObserver((seen) => {
+    for (const e of seen) if (e.isIntersecting) { io.unobserve(e.target); fill(e.target); }
+  }, { rootMargin: "400px 0px" });
+  for (const el of boxes) io.observe(el);
+  await Promise.all(imgs);
 }
 
 // the script a command ran: the interpreter and its first argument (Rscript eda.R, nmfe run1.mod), the last
@@ -102,8 +160,8 @@ function card(c, i, S, byId) {
   const desc = c.description ? `<p class="desc">${esc(c.description)}</p>` : "";
   const why = c.rationale ? `<details class="why"><summary>Why this way?</summary><p>${esc(c.rationale)}</p></details>` : "";
   const prev = c.image && safeUrl(c.image.url) ? `<a class="prev" href="${esc(safeUrl(c.image.url))}" target="_blank" rel="noopener">${img(c.image, base(c.image.name))}</a>` : "";
-  const files = `<div class="files"><span class="lbl">read</span>${c.read.map((f) => fileChip(f, false, S.focusFile)).join("")}
-      <span class="to"><span class="arr">→</span> <span class="lbl">wrote</span></span>${c.wrote.map((f) => fileChip(f, true, S.focusFile)).join("")}</div>`;
+  const files = `<div class="flist"><div class="fgrp"><span class="lbl">read</span>${c.read.map((f) => fileRow(f, false, S.focusFile)).join("")}</div>
+      <div class="fgrp"><span class="lbl">wrote</span>${c.wrote.map((f) => fileRow(f, true, S.focusFile, !!prev && c.image.hash === f.hash)).join("")}</div></div>`;
   const sts = c.statements.map((s) => `<div class="st${s.objection ? " obj" : ""}">
       <span class="stc">${s.objection ? "objection" : esc(s.label)}</span>${keyChip({ id: s.key, name: s.by, main: false })}
       ${s.uncounted ? `<span class="about uncounted" title="${esc(s.uncountedWhy)}">this claim is not counted: ${esc(s.uncounted)}${c.reran.some((k) => k.id === s.key) ? `. Their rerun's files are identical, which ↻ counts` : ""}</span>` : ""}
@@ -147,7 +205,7 @@ function card(c, i, S, byId) {
   return wrap + (lines || srcLines ? `<div class="lineage">${lines}${srcLines}<div class="ln"></div></div>` : "");
 }
 
-function draw(S, regs) {
+function draw(S, regs, sketch = null, sketchFrom = "") {
   const byId = new Map(S.cards.map((c) => [c.id, c]));
   const a = S.answer;
   if (!a) { $("story").innerHTML = `<p class="state">Nothing verified to tell a story about.</p>`; return; }
@@ -168,7 +226,10 @@ function draw(S, regs) {
       <span class="when">came in from outside: no step here made it${s.key ? ` · brought in by ${esc(s.key)}` : ""}</span></div>`).join("");
   $("story").innerHTML = answer + results + S.cards.map((c, i) => card(c, i, S, byId)).join("") + sources;
   const sigs = S.cards.reduce((n, c) => n + c.keys.length + c.reran.length, 0);
-  $("foot").innerHTML = `<span>${sigs} signature${sigs === 1 ? "" : "s"} checked here, in your browser, from ${regs} ${regs > 1 ? "registries" : "registry"}.</span>`;
+  // which configuration's words the story uses, and from where (as the graph viewer's header does)
+  const view = sketch ? `View: ${esc(sketch.label || sketch.name || "unnamed")}${sketchFrom ? ` <span class="from">· ${esc(sketchFrom)}</span>` : ""}.`
+    : `View: none (no versions or objections are named).`;
+  $("foot").innerHTML = `<span>${sigs} signature${sigs === 1 ? "" : "s"} checked here, in your browser, from ${regs} ${regs > 1 ? "registries" : "registry"}.</span> <span class="view">${view}</span>`;
   const filter = document.querySelector(".many input");
   if (filter) filter.addEventListener("input", () => {
     const f = filter.value.trim().toLowerCase();
@@ -185,5 +246,5 @@ function draw(S, regs) {
   checkPreviews($("story"));
 }
 
-load().then(({ graph, records, names, regs }) => draw(build(graph, records, { names, focus: params.get("focus") || "" }), regs))
+load().then(({ graph, records, names, regs, sketch, sketchFrom }) => draw(build(graph, records, { names, focus: params.get("focus") || "", sketch }), regs, sketch, sketchFrom))
   .catch((e) => { $("story").innerHTML = `<p class="state err">Could not tell this story: ${esc(e.message)}</p>`; });

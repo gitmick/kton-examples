@@ -18,12 +18,13 @@
  * kernel did not verify is not shown as if it were true (annotate.js reads only verified claims).
  */
 import { indexGraph } from "../../base/graph/nav.js";
-import { annotations, relationEdges, fullHashes, verifiedRecords } from "../../base/graph/annotate.js";
+import { annotations, relationEdges, fullHashes, verifiedRecords, vocabulary } from "../../base/graph/annotate.js";
 
 const IMAGE = /\.(?:png|jpe?g|gif|svg|webp)$/i;
-// what makes a statement an objection. Vocabulary, so it moves into the view configuration with the
-// other term tables (ADR-001 step 5); until then it is here, in one place.
-const OBJECTION = /(^|-)(not|reject|rejects|invalid|object|objects|objection|fails?|wrong|disputes?)(-|$)/i;
+// what a preview of the bytes looks like: a picture, a few table rows, the first lines; nothing for the rest
+const TABLE = /\.(?:csv|tsv)$/i;
+const TEXT = /\.(?:txt|r|py|sh|jl|mod|ctl|lst|md|json|yaml|yml|toml|rq|sql|js|mjs|log|cfg|ini|xml|html|tex|do|sas)$/i;
+const kindOf = (name) => IMAGE.test(name) ? "image" : TABLE.test(name) ? "table" : TEXT.test(name) ? "text" : "";
 function wellFormedReproduces(f = {}) {
     const level = String(f.level || "");
     return level === "L0" || level === "L2" || (level === "L1" && !!f.normalizer);
@@ -58,12 +59,16 @@ function locators(records) {
  *            also:[{file, step}], madeFrom:[{file, producer}]}],
  *   sources: [{file, kind, key}], results: [{file, step}], focus
  * }
- * file = {hash (short), full, name, url, image}
+ * file = {hash (short), full, name, url, image, kind: image|table|text|"" (the preview), by: [names of the keys
+ *         whose steps read or wrote it]}
  */
-export function build(graph, records, { names = {}, focus = "" } = {}) {
+export function build(graph, records, { names = {}, focus = "", sketch = null } = {}) {
     const G = indexGraph(graph);
-    const ann = annotations(G, records);
-    const rels = relationEdges(G, records);
+    // what counts as a mark, a version relation or an objection is the view configuration's (ADR-001
+    // step 5b): without one, statements are shown as they are and no step has versions
+    const vocab = vocabulary(sketch || {});
+    const ann = annotations(G, records, vocab);
+    const rels = relationEdges(G, records, vocab);
     // addresses and full hashes only from records the kernel verified: a refused record that names a
     // file must not decide where its preview comes from (kton-review on #32)
     const full = fullHashes(records, G);
@@ -71,8 +76,12 @@ export function build(graph, records, { names = {}, focus = "" } = {}) {
     const keyName = (k) => names[k] || k;
     const file = (f) => {
         const h = short(f.hash);
-        return { hash: h, full: full.get(h) || h, name: f.name || h.slice(0, 12), url: loc.get(h) || "", image: IMAGE.test(f.name || "") };
+        return { hash: h, full: full.get(h) || h, name: f.name || h.slice(0, 12), url: loc.get(h) || "", image: IMAGE.test(f.name || ""),
+            kind: kindOf(f.name || ""), by: [...(namedBy.get(h) || [])] };
     };
+    // whose verified steps name a file (read or wrote it): what a reader learns about a file these
+    // records give no address for - who has seen the bytes, not where they are
+    const namedBy = new Map();
 
     // steps: verified foton nodes, one per id (the same run signed again joins it)
     const steps = new Map();
@@ -99,6 +108,10 @@ export function build(graph, records, { names = {}, focus = "" } = {}) {
         steps.delete(s.id);
     }
     const canon = (id) => alias.get(id) || id;
+    for (const s of steps.values()) for (const f of [...s.inputs, ...s.outputs]) {
+        const h = short(f.hash), m = namedBy.get(h) || namedBy.set(h, new Set()).get(h);
+        for (const k of [...s.keys, ...s.reran]) m.add(keyName(k));
+    }
 
     // producer of each file: the step whose outputs carry its hash
     const producer = new Map();
@@ -106,9 +119,9 @@ export function build(graph, records, { names = {}, focus = "" } = {}) {
     const consumers = new Map();
     for (const s of steps.values()) for (const i of s.inputs) (consumers.get(short(i.hash)) || consumers.set(short(i.hash), []).get(short(i.hash))).push(s.id);
 
-    // versions: verified based-on relations (parent-step, based-on) between steps
+    // versions: verified relations the configuration draws as a development (tree) or an adaptation
     const parentOf = new Map(), childOf = new Map();
-    for (const r of rels) if (r.kind === "parent-step" || r.kind === "based-on") {
+    for (const r of rels) if (r.as === "tree" || r.as === "adapted") {
         const a = canon(r.from), b = canon(r.to);
         if (steps.has(a) && steps.has(b)) { parentOf.set(a, b); (childOf.get(b) || childOf.set(b, []).get(b)).push(a); }
     }
@@ -136,7 +149,7 @@ export function build(graph, records, { names = {}, focus = "" } = {}) {
         const about = steps.has(canon(e.to)) ? "" : ((steps.get(target).outputs.find((o) => short(o.hash) === short(e.to)) || {}).name || "");
         (statements.get(target) || statements.set(target, []).get(target)).push({
             key: c.signer, by: keyName(c.signer), label: role.replace(/-/g, " "), text: c.text || c.headline || "",
-            headline: c.headline || "", objection: OBJECTION.test(role), about,
+            headline: c.headline || "", objection: vocab.objects(role), about,
             // kton SPEC §9: a reproduction without its level (or at L1 without its normalizer) is shown, not counted
             uncounted: role === "reproduces" && !wellFormedReproduces(c.fields) ? "it doesn't say how closely it was compared" : "",
             uncountedWhy: "kton SPEC §9: a reproduces claim counts only with its level (L0, L2, or L1 with its normalizer)",

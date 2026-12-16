@@ -8,16 +8,18 @@
  * lineage unfolds in the viewer, focused on that plot. Nothing is uploaded.
  *
  *   <script src="lens.js"
- *           data-planktons="data/lens-paper/union.json"      (comma-separated registry URLs)
- *           data-viewer="viewer.html"></script>
+ *           data-planktons="data/union.json"                 (comma-separated registry URLs)
+ *           data-viewer="viewer.html"
+ *           data-sketch="default"></script>                  (the view configuration the viewer reads:
+ *                                                              a name in sketches/, or a URL; none if absent)
  * and mark your plots:  <img class="lens" src="fig1.svg">   (or any <img data-kton>)
  *
  * Badge states (a plot with NO badge is simply unknown to your planktons - the page stays clean):
- *   green  ring - verified here (signature re-checked) AND your bytes are the recorded bytes
- *   amber  ring - known, but not checked here: no key for its signer in keys.json, this browser can't
- *                 do Ed25519, or the page gave a hash (data-kton="sha256:…") rather than the bytes, so
- *                 the content was not compared either (open to verify)
- *   grey   ring - known by hash, but the signature did not verify against the signer's key
+ *   green lens badge - verified here (signature re-checked) AND your bytes are the recorded bytes
+ *   amber lens badge - known, but not checked here: no key for its signer in keys.json, this browser can't
+ *                       do Ed25519, or the page gave a hash (data-kton="sha256:…") rather than the bytes, so
+ *                       the content was not compared either (open to verify)
+ *   grey  lens badge - known by hash, but the signature did not verify against the signer's key
  *   ↻N counter - reproduced: N distinct signers produced these exact bytes (the more, the stronger the corroboration)
  */
 (function () {
@@ -28,6 +30,7 @@
     viewer: S.getAttribute("data-viewer") || "viewer.html",
     logo: S.getAttribute("data-logo") || "logo.png",
     selector: S.getAttribute("data-selector") || "img.lens,img[data-kton]",
+    sketch: S.getAttribute("data-sketch") || "",
     mirror: S.getAttribute("data-mirror") || "",   // a STATIC content-addressed mirror: fetch by hash, never load a whole union
   };
 
@@ -175,6 +178,8 @@
     var q = new URLSearchParams({ union: abs(hit.reg.union), keys: abs(hit.reg.keys), names: abs(hit.reg.names), focus: hash });
     // every other plankton this page reads goes along, so the viewer splices the same sources the mark did
     CFG.planktons.forEach(function (u) { if (abs(u) !== abs(hit.reg.union)) q.append("union", abs(u)); });
+    // the view configuration: a bare name the viewer resolves next to itself, a URL made absolute here
+    if (CFG.sketch) q.set("sketch", /^[a-z][a-z0-9-]*$/.test(CFG.sketch) ? CFG.sketch : abs(CFG.sketch));
     var ov = document.createElement("div"); ov.className = "lens-ov";
     ov.innerHTML = '<header><span class="h">where this came from &middot; <code>' + hash.slice(0, 23) + '&hellip;</code></span><button class="x">Close&nbsp; Esc</button></header>' +
       '<iframe title="kton provenance" src="' + CFG.viewer + "?" + q.toString() + '"></iframe>';

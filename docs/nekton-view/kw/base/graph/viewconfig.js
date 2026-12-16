@@ -25,7 +25,10 @@ import { catalogue as layoutCatalogue } from "./layout.js";
 export const VIEW_FORMAT = "kton-web/view@1";
 
 const TOP = ["view", "name", "label", "note", "groups", "unassignedLabel", "terms", "match", "groupings",
-    "facets", "questions", "perspectives", "layouts", "defaultLayout", "viewers"];
+    "facets", "questions", "perspectives", "layouts", "defaultLayout", "layoutFor", "marks", "relations", "objections", "viewers"];
+// how a viewer draws a configuration's marks and relations: the only words a viewer knows (annotate.js)
+export const MARK_AS = ["", "final", "base", "dropped", "qc"];
+export const RELATION_AS = ["", "tree", "adapted", "approves", "rejects"];
 const AXES = ["l", "c"];
 const GROUP_BY = ["type", "attr", "term", "root", "none"];   // none: one group, the honest "do not group"
 const Q_AT = ["node", "graph"];
@@ -104,7 +107,7 @@ export function validate(cfg, { viewers } = {}) {
     });
     list("facets").forEach((f, i) => { if (!isStr(f)) bad(`facets[${i}]`, "a facet name"); });
 
-    // questions (questions.js, query.js): the same algebra the built-ins are written in
+    // questions (questions.js, query.js): written in the query algebra
     ids(list("questions"), "questions");
     list("questions").forEach((q, i) => {
         if (!isObj(q)) return;
@@ -161,9 +164,38 @@ export function validate(cfg, { viewers } = {}) {
         if ("orient" in l && !["lr", "tb"].includes(l.orient)) bad(`layouts[${i}].orient`, "lr or tb");
     });
 
-    // defaultLayout names a layout that exists: layout.js would fall back to "breit" without a word
+    // layoutFor: which of its layouts a viewer takes on a phone (portrait) and for a development tree (tree)
+    if ("layoutFor" in cfg) {
+        const lf = cfg.layoutFor;
+        if (!lf || typeof lf !== "object" || Array.isArray(lf)) bad("layoutFor", "an object {portrait?, tree?}");
+        else for (const [k, v] of Object.entries(lf)) {
+            if (!["portrait", "tree"].includes(k)) bad(`layoutFor.${k}`, "portrait or tree");
+            else if (typeof v !== "string" || !layoutCatalogue(cfg).some((l) => l.id === v)) bad(`layoutFor.${k}`, `"${v}" is none of this configuration's layouts`);
+        }
+    }
+    // marks, relations, objections (annotate.js vocabulary): a label, or {label, as} with a known `as`
+    const word = (path, v, AS) => {
+        if (typeof v === "string") { if (!v) bad(path, "a non-empty label"); return; }
+        if (!v || typeof v !== "object" || Array.isArray(v)) { bad(path, "a label, or {label, as}"); return; }
+        for (const k of Object.keys(v)) if (!["label", "as"].includes(k)) bad(`${path}.${k}`, "unknown (label, as)");
+        if ("label" in v && typeof v.label !== "string") bad(`${path}.label`, "a string");
+        if ("as" in v && !AS.includes(v.as)) bad(`${path}.as`, `one of ${AS.filter(Boolean).join(", ")}`);
+    };
+    for (const [sec, AS] of [["marks", MARK_AS], ["relations", RELATION_AS]]) if (sec in cfg) {
+        const o = cfg[sec];
+        if (!o || typeof o !== "object" || Array.isArray(o)) { bad(sec, "an object: predicate -> label or {label, as}"); continue; }
+        for (const [k, v] of Object.entries(o)) {
+            if (sec === "marks" && v && typeof v === "object" && "values" in v) {
+                if (!v.values || typeof v.values !== "object" || Array.isArray(v.values)) bad(`marks.${k}.values`, "an object: value -> label or {label, as}");
+                else for (const [x, e] of Object.entries(v.values)) word(`marks.${k}.values.${x}`, e, MARK_AS);
+            } else word(`${sec}.${k}`, v, AS);
+        }
+    }
+    if ("objections" in cfg && !(Array.isArray(cfg.objections) && cfg.objections.every((w) => typeof w === "string" && /^[a-z0-9]+$/i.test(w))))
+        bad("objections", "a list of words (letters and digits)");
+    // defaultLayout names one of the configuration's layouts: layout.js would fall back to the first without a word
     if (typeof cfg.defaultLayout === "string" && !layoutCatalogue(cfg).some((l) => l.id === cfg.defaultLayout))
-        bad("defaultLayout", `"${cfg.defaultLayout}" is no layout here (built-in or in layouts)`);
+        bad("defaultLayout", `"${cfg.defaultLayout}" is none of this configuration's layouts`);
 
     // per-viewer sections
     if ("viewers" in cfg) {
@@ -182,4 +214,19 @@ export function validate(cfg, { viewers } = {}) {
         }
     }
     return errs;
+}
+
+/**
+ * Where ?sketch=<v> points: a bare name is sketches/<name>.json next to the viewers (../../ from a
+ * viewer's page), anything else a URL, allowed only over https or from the page's own origin.
+ * Returns {url, from} (from: what to show the reader as the source) or null. Pure; the caller fetches.
+ * (viewers/graph/app.js has the same rule inline: it reads ?sketch= before its modules are loaded.)
+ */
+export function sketchUrl(v, href) {
+    if (!v) return null;
+    const named = /^[a-z][a-z0-9-]*$/.test(v);
+    let u; try { u = new URL(named ? `../../sketches/${v}.json` : v, href); } catch { return null; }
+    const own = new URL(href).origin;
+    if (u.protocol !== "https:" && u.origin !== own) return null;
+    return { url: u.href, from: named && u.origin === own ? `sketches/${v}.json` : u.href };
 }

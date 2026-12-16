@@ -48,7 +48,30 @@ let SELSET=new Set(), FOTONID=new Map(), SELM=null;
 let RELS=[], NAMES_ALL={}, PANEL_AT_START=new URLSearchParams(location.search).get("panel")!=="closed";
 // closed only until the reader first touches the page: loading may enter the explorer more than once
 if(!PANEL_AT_START) document.addEventListener("pointerdown",()=>{ PANEL_AT_START=true; },{once:true,capture:true});
-function prof(){ return PROF || (PROF = PRF.resolveProfile(new URLSearchParams(location.search).get("view"))); }
+function prof(){ return PROF || (PROF = PRF.resolveProfile(new URLSearchParams(location.search).get("view"), {profiles:sketchProfiles()})); }
+// The view configuration (ADR-001 step 5): its questions, layouts and the graph viewer's profile
+// presets (viewers.graph.profiles). Nothing of it is built in any more: a viewer without one shows
+// every term by its own name, asks no named questions and places the graph plainly.
+function sketchProfiles(){ return (SKETCH&&SKETCH.viewers&&SKETCH.viewers.graph&&SKETCH.viewers.graph.profiles)||{}; }
+// Which configuration is in force, and where it came from, is on the page (kton-review on #33): with
+// ?sketch=<url> its questions' labels and worklists are whatever that file says.
+let SKETCH_FROM=null;
+function setSketch(s, from){ if(s===SKETCH) return; SKETCH=s||null; SKETCH_FROM=s?(from||null):null; PROF=null; showSketch(); }
+function showSketch(){ const el=document.getElementById("viewcfg"); if(!el) return;
+  if(!SKETCH){ el.innerHTML=`view: <b>none</b>`; el.title="no view configuration: every term under its own name, no named questions, a plain layout"; return; }
+  const label=SKETCH.label||SKETCH.name||"unnamed";
+  el.innerHTML=`view: <b>${esc(label)}</b>`+(SKETCH_FROM?` <span class="from">· ${esc(SKETCH_FROM)}</span>`:"");
+  el.title=`the view configuration in force (its questions, layouts and presets): ${label}${SKETCH_FROM?", from "+SKETCH_FROM:""}`; }
+const question=id=>QS.catalogue(SKETCH||{}).find(q=>q.id===id)||null;
+// ?sketch=<name> loads sketches/<name>.json from this checkout; anything else is a URL (https, or this
+// page's origin). A graph document that carries its own sketch wins over it.
+async function sketchFromUrl(){
+  const v=new URLSearchParams(location.search).get("sketch"); if(!v) return null;
+  let u; try{ u=new URL(/^[a-z][a-z0-9-]*$/.test(v)?`../../sketches/${v}.json`:v, location.href); }catch{ return null; }
+  if(u.protocol!=="https:" && u.origin!==location.origin) return null;
+  try{ const r=await fetch(u.href); if(!r.ok) return null; const j=await r.json();
+    return { sketch:j, from: u.origin===location.origin && /^[a-z][a-z0-9-]*$/.test(v) ? `sketches/${v}.json` : u.href }; }catch{ return null; }
+}
 // what a step did and why; a step only the recorder saw has its code as text and no claims
 function stepInfo(n){ const a=ANN.get(n.id)||{};
   return { command: a.command || (n.origin==="recorded"&&n.text) || n.role || "", description: a.description||"", rationale: a.rationale||"" }; }
@@ -335,7 +358,7 @@ function afterGraph(){
   BRIDGE = HOST.hostBridge({
     capabilities:{ viewer:"graph", state:["union","keys","names","focus","f","mode","layout","view"],
                    facets:["participant","type"], modes:["nbr","anc","desc","both","lin","imp"],
-                   views:Object.keys(PRF.PRESETS) },
+                   views:Object.keys({...PRF.PRESETS, ...sketchProfiles()}) },
     current: ()=>viewState(),
     apply: (st)=>applyHostState(st),
   });
@@ -349,7 +372,7 @@ function afterGraph(){
 function applyHostState(st){
       const refused=[];
       // a view: a preset name, or a change to the current one ({panel:{hashes:true}}, actions, …)
-      if(st.view){ PROF=PRF.adjustProfile(prof(), st.view); refused.push(...PROF.problems.map(p=>"view: "+p)); applyChrome();
+      if(st.view){ PROF=PRF.adjustProfile(prof(), st.view, {profiles:sketchProfiles()}); refused.push(...PROF.problems.map(p=>"view: "+p)); applyChrome();
         if(filt){ filt.types=typesShown(); filt.kinds=kindsHidden(); }
         if(ex&&ex.started){ drawControls(); layoutAndRun(); fitView(); redraw(); if(ex.sel && $("#panel").classList.contains("open")) openNode(ex.sel); } }
       // the multi-selection, replaced as a whole; [] clears. Only with select.multi on - a host
@@ -398,7 +421,7 @@ async function fetchSrc(reg){ const r=await fetch(reg.union); if(!r.ok) throw ne
 async function loadGraphInto(path){
   const gt=await window.improveHost.callOp("resource:read",{path});
   const doc=JSON.parse(typeof gt==="string"?gt:(gt&&gt.content)||"{}");
-  SKETCH = doc.sketch || null;          // it declares the layouts, same as it declares groupings
+  setSketch(doc.sketch || SKETCH, doc.sketch ? "the graph document" : null);      // it declares the layouts, same as it declares groupings
   DERIVED = doc.derived || null;
   CONTRACTED = doc.contracted || null;
   if(!CONTRACTED) VIEW="attested";      // a corpus without the reading cannot be shown in it
@@ -443,6 +466,7 @@ async function load(){
       return;
     }
     const qs=new URLSearchParams(location.search);
+    { const sk=await sketchFromUrl(); if(sk) setSketch(sk.sketch, sk.from); showSketch(); }
     // In a frame with no data address: a block (C1.5 v3). It says ready before anything else and loads
     // the wasm only for a graph@1 answer that needs it (records), so a host's CSP problem is reported.
     if(window.parent!==window && !qs.get("union") && !qs.get("graph") && !qs.get("select")){ await bootV3(); return; }
@@ -455,7 +479,7 @@ async function load(){
       await loadModules();
       const r=await fetch(qs.get("graph")); if(!r.ok) throw new Error("graph: HTTP "+r.status);
       const doc=await r.json();
-      SKETCH=doc.sketch||null; DERIVED=doc.derived||null; CONTRACTED=doc.contracted||null;
+      setSketch(doc.sketch||SKETCH, doc.sketch?"the graph document":null); DERIVED=doc.derived||null; CONTRACTED=doc.contracted||null;
       if(!CONTRACTED) VIEW="attested";
       GRAPH_PATH=qs.get("graph");
       renderPrebuilt(doc.graph);
@@ -658,7 +682,7 @@ function showDropUI(){
   $("#overview").innerHTML=`<div id="drop" class="drop">
     <h2>View your own records</h2>
     <p>Drop the object files from one or more <b>plankton</b> and <b>nekton</b> registries here
-      (<code>objects/&hellip;/*.json</code>), plus any <code>*.pub</code> keys to draw the verified ring.
+      (<code>objects/&hellip;/*.json</code>), plus any <code>*.pub</code> keys to check the signatures (a verified node gets a bright outline).
       No build step and nothing is uploaded - the union is assembled in your browser, exactly like a
       multi-source read: several registries converge on one graph by content hash.</p>
     <div class="picks">
@@ -673,7 +697,7 @@ function showDropUI(){
     try{ const b=await buildFromFiles(files);
       if(!b.n){ msg.textContent="No records found - drop registry object files (JSON with a fotonId or claimId)."; return; }
       renderGraph(b.union,b.keys,b.names);
-      if(b.noHash) $("#stats").insertAdjacentHTML("beforeend",'<span class="bad">served over http: the verified ring needs https or localhost</span>');
+      if(b.noHash) $("#stats").insertAdjacentHTML("beforeend",'<span class="bad">served over http: checking signatures needs https or localhost</span>');
     }catch(e){ msg.textContent="Could not read: "+(e&&e.message||e); } };
   $("#pick").onchange =e=>go([...e.target.files]);
   $("#pickf").onchange=e=>go([...e.target.files]);
@@ -685,7 +709,8 @@ function personOf(p){ const m=/^(.*?)-claims(\s\(self\))?$/.exec(String(p)); ret
 function index(){
   Object.assign(G, NAV.indexGraph(G));      // adjacency both ways - one copy, shared with the compass
   { let recs=[]; try{ recs=JSON.parse(CUR_UNION); }catch{}     // steps' command/description/rationale, from
-    ANN=ANNO.annotations(G, recs); FULLH=ANNO.fullHashes(recs, G); FOTONID=SELM.fotonIds(recs); RELS=ANNO.relationEdges(G, recs); } // verified claims only (base/graph/annotate.js)
+    const VOC=ANNO.vocabulary(SKETCH||{});   // marks and step relations are the configuration's words (ADR-001 step 5b)
+    ANN=ANNO.annotations(G, recs, VOC); FULLH=ANNO.fullHashes(recs, G); FOTONID=SELM.fotonIds(recs); RELS=ANNO.relationEdges(G, recs, VOC); } // verified claims only (base/graph/annotate.js)
   // one PERSON per identity: cockpit signs claims with "<id>-claims", runs with "<id>" - same holder
   for(const n of G.nodes) if(n.participant) n.participant=personOf(n.participant);
   // a file belongs to nobody: a recorder join can hand it the console session that read it, which
@@ -814,8 +839,9 @@ function renderClaims(){ const P=$("#fPred").value, V=$("#fVal").value, S=$("#fS
 }
 // stories 3,4 - a whole-graph question answered as a list (absence / coverage over fotons)
 function renderView(kind){ const out=$("#viewout"); if(!out) return; if(out.dataset.k===kind){ out.innerHTML=""; out.dataset.k=""; return; } out.dataset.k=kind;
-  // the worklists live in base/graph/questions.js; a sketch can add its own by naming a predicate
-  const q=QS.BUILTIN.find(x=>x.id===(kind==="review"?"signoff":"repro"));
+  // the worklists are the view configuration's questions (signoff, repro); without them, say so
+  const q=question(kind==="review"?"signoff":"repro");
+  if(!q){ out.innerHTML=`<div class="cmt">This view configuration asks no <b>${kind==="review"?"signoff":"repro"}</b> question. Name one with ?sketch=.</div>`; return; }
   const r=QS.ask(G,q); const list=r.list; let head;
   if(kind==="review") head=`<b>${r.head.missing}</b> of ${r.head.of} fotons have <b>no approval</b> — the sign-off worklist`;
   else head=`<b>${r.head.confirmed}</b> reproduced · <b>${r.head.missing}</b> not — showing the <b>unconfirmed</b>`;
@@ -871,7 +897,9 @@ function fotonsLacking(pred, value){ return NAV.fotonsLacking(G,pred,value); }
 // Only the LOOK stays here: a card is a rendering decision, and the graph and the compass are
 // allowed to disagree about it while agreeing about the numbers.
 function trustCard(id){
-  const c=QS.ask(G, QS.BUILTIN.find(q=>q.id==="trust"), {node:id});
+  const tq=question("trust");
+  if(!tq) return ``;                       // the configuration asks no trust question: no card
+  const c=QS.ask(G, tq, {node:id});
   if(!c.claims) return `<div class="kv">no claims about this record yet.</div>`;
   const repro=c.reproducedBy>0;
   let rows=""; for(const pred in c.byPredicate){
@@ -1000,13 +1028,13 @@ function layoutAndRun(){
       else if(have.has(r.from+"|"+r.to+"|"+r.kind)) continue;
       edges=edges.concat([r]); } }
   // "auto" (the default): on when a model tree is in view - the picture it is made for
-  const treeInView=edges.some(e=>e.step&&e.kind==="parent-step");
+  const treeInView=edges.some(e=>e.step&&e.as==="tree");
   const on=(v,word)=>v===word||(v==="auto"&&treeInView);
   if(on(prof().graph.outputs,"endpoints")){ const o=endpointOutputs(nodes,edges); nodes=nodes.concat(o.nodes); edges=edges.concat(o.edges); }
   ex.nodes=nodes; ex.edges=edges; ex._byId=new Map(nodes.map(n=>[n.id,n]));
   ex.held=held; ex.heldBy=heldBy;
   // `based-on` is a lighter relation ("adapted from"): drawn, but it does not decide the layering
-  layerLayout(ex.nodes, ex.edges.filter(e=>!(e.step&&(e.kind==="based-on"||e.kind==="reproduces"))), ex._byId);
+  layerLayout(ex.nodes, ex.edges.filter(e=>!(e.step&&(e.as==="adapted"||e.kind==="reproduces"))), ex._byId);
   // a reproduction is the same thing again: directly BELOW the run it reproduces, in its column; what
   // stood there moves down to make room
   for(const e of ex.edges) if(e.step&&e.kind==="reproduces"){ const r=ex._byId.get(e.from), t=ex._byId.get(e.to); if(!r||!t) continue;
@@ -1035,7 +1063,7 @@ function layoutAndRun(){
 // them. Whatever the subtree now covers moves down out of its way. The data-flow edges are untouched.
 function basedOnBelow(){
   const kids=new Map();
-  for(const e of ex.edges) if(e.step&&e.kind==="parent-step"){ const c=ex._byId.get(e.from), p=ex._byId.get(e.to);
+  for(const e of ex.edges) if(e.step&&e.as==="tree"){ const c=ex._byId.get(e.from), p=ex._byId.get(e.to);
     if(!c||!p||c===p) continue; if(!kids.has(p.id)) kids.set(p.id,[]); if(!kids.get(p.id).includes(c)) kids.get(p.id).push(c); }
   if(!kids.size) return;
   const f=+prof().node.font||11, wrap=+prof().node.wrap||22;
@@ -1085,7 +1113,7 @@ function manhattan(ctx,p,c,color,lbl,off=0){
 // Real file hashes as ids, so a click on one is a click on that file.
 function endpointOutputs(nodes, edges){
   const inV=new Set(nodes.map(n=>n.id)), tree=new Set(), read=new Set(), out={nodes:[],edges:[]};
-  for(const r of RELS) if(r.kind==="parent-step"&&inV.has(r.from)&&inV.has(r.to)){ tree.add(r.from); tree.add(r.to); }
+  for(const r of RELS) if(r.as==="tree"&&inV.has(r.from)&&inV.has(r.to)){ tree.add(r.from); tree.add(r.to); }
   for(const e of edges) if(e.kind==="builds-on"&&inV.has(e.from)) read.add(e.to);
   for(const n of nodes){ if(n.type!=="foton"||tree.has(n.id)||read.has(n.id)) continue;
     for(const o of n.outputs||[]){ if(!o||!o.hash||inV.has(o.hash)) continue;
@@ -1159,9 +1187,13 @@ function layoutSpec(){
   if(!LAYOUT_ID && want && want!=="auto"){ const l=cat.find(l=>l.id===want); if(l) return l; }
   // a model development reads top-down: parent above child
   // ... inside the flow it belongs to: the tree top-down, data in on the left, deliverables out on the right
-  if(!LAYOUT_ID && want==="auto" && ex && ex.edges && ex.edges.some(e=>e.step&&e.kind==="parent-step")) return cat.find(l=>l.id==="fluss-baum")||cat.find(l=>l.id==="entwicklung");
+  // which layout that is, and which one a phone takes, is the configuration's (layoutFor)
+  const LF=(SKETCH&&SKETCH.layoutFor)||{};
+  if(!LAYOUT_ID && want==="auto" && LF.tree && ex && ex.edges && ex.edges.some(e=>e.step&&e.as==="tree")){ const l=cat.find(l=>l.id===LF.tree); if(l) return l; }
   const phone=window.matchMedia&&matchMedia("(max-width:640px)").matches;
-  return cat.find(l=>l.id===(LAYOUT_ID||(phone?"hoch":null))) || LAY.defaultLayout(SKETCH||{});
+  if(LAYOUT_ID){ const l=cat.find(l=>l.id===LAYOUT_ID); if(l) return l; }
+  if(phone){ const l=cat.find(l=>l.id===LF.portrait)||cat.find(l=>l.orient==="tb"&&l.by!=="mixed"); if(l) return l; }
+  return LAY.defaultLayout(SKETCH||{}, {portrait:phone});
 }
 function layerLayout(nodes, edges, byId){ const spec=layoutSpec(); if(ex){ ex.ortho=spec.route==="orthogonal"; ex.tb=spec.orient==="tb"; } LAY.makeLayout(spec)(nodes, edges, byId); }
 /**
@@ -1270,8 +1302,8 @@ function redraw(){ const cv=$("#cv"),ctx=cv.getContext("2d"),v=ex.view;
     // a derived edge is a READING, and must never look like an attestation: dotted, dimmer, named
     if(e.derived){ edgeArrow(ctx,L,R,css("--dim"),"dot",LOD?"":shortRel(e.kind),"curve"); continue; }
     // developed from (strong) / adapted from (light): a relation between two steps, from a verified claim
-    if(e.step&&e.kind==="parent-step"&&f.y>t.y+RW*3){ manhattan(ctx,t,f,css("--b"),LOD?"":e.label); continue; }
-    if(e.step){ edgeArrow(ctx,L,R,e.kind==="parent-step"?css("--b"):(e.kind==="reproduces"||e.kind==="review-valid")?css("--ok"):e.kind==="review-invalid"?css("--bad"):css("--dim"),e.kind==="based-on",LOD?"":e.label,(e.kind==="based-on"||e.kind==="parent-step")?"ortho":undefined); continue; }
+    if(e.step&&e.as==="tree"&&f.y>t.y+RW*3){ manhattan(ctx,t,f,css("--b"),LOD?"":e.label); continue; }
+    if(e.step){ edgeArrow(ctx,L,R,e.as==="tree"?css("--b"):(e.as==="reproduces"||e.as==="approves")?css("--ok"):e.as==="rejects"?css("--bad"):css("--dim"),e.as==="adapted",LOD?"":e.label,(e.as==="adapted"||e.as==="tree")?"ortho":undefined); continue; }
     if(e.contracted){ edgeArrow(ctx,L,R,css("--about"),true,LOD?"":shortRel(e.kind),"curve"); continue; }
     edgeArrow(ctx,L,R,rel?css("--about"):css("--edge"),rel,(!LOD&&e.kind!=="builds-on"&&e.kind!=="about")?e.kind:"","curve"); }
   for(const n of ex.nodes){ if(LOD&&!vis(n)) continue; nodeDraw(ctx,n); }
@@ -1335,15 +1367,15 @@ function marksOf(id){ return (VIEW==="contracted" && CONTRACTED && CONTRACTED.ma
 function stepBadges(ctx,n,r){ const a=ANN.get(n.id); if(!a) return;
   if(a.qc&&a.qc.length){ const bx=n.x-r*0.78,by=n.y-r*0.78; ctx.fillStyle=css("--ok"); ctx.beginPath(); ctx.arc(bx,by,7.5,0,7); ctx.fill();
     ctx.strokeStyle=css("--panel"); ctx.lineWidth=1.5; ctx.stroke(); ctx.fillStyle="#0b0f18"; ctx.font="bold 10px ui-sans-serif"; ctx.textAlign="center"; ctx.textBaseline="middle"; ctx.fillText("✓",bx,by+0.5); }
-  const kinds=[...new Set((a.marks||[]).map(m=>m.kind))]; if(!kinds.length||LOD) return;
+  const seen=new Set(), kinds=(a.marks||[]).filter(m=>!seen.has(m.kind)&&seen.add(m.kind)); if(!kinds.length||LOD) return;
   ctx.font="bold 8px ui-sans-serif"; ctx.textAlign="center"; ctx.textBaseline="middle";
-  const ws=kinds.map(k=>ctx.measureText(k.toUpperCase()).width+8), tot=ws.reduce((s,w)=>s+w+3,-3); let x=n.x-tot/2; const y=n.y+r+9;
-  kinds.forEach((k,i)=>{ const w=ws[i]; ctx.fillStyle=k==="final"?css("--ok"):k==="base"?css("--a"):k==="not followed"?"#8a93a6":css("--b"); rrect(ctx,x,y-6,w,12,6); ctx.fill();
-    ctx.fillStyle="#0b0f18"; ctx.fillText(k.toUpperCase(),x+w/2,y+0.5); x+=w+3; }); }
+  const ws=kinds.map(m=>ctx.measureText(m.kind.toUpperCase()).width+8), tot=ws.reduce((s,w)=>s+w+3,-3); let x=n.x-tot/2; const y=n.y+r+9;
+  kinds.forEach((m,i)=>{ const w=ws[i]; ctx.fillStyle=m.as==="final"?css("--ok"):m.as==="base"?css("--a"):m.as==="dropped"?"#8a93a6":css("--b"); rrect(ctx,x,y-6,w,12,6); ctx.fill();
+    ctx.fillStyle="#0b0f18"; ctx.fillText(m.kind.toUpperCase(),x+w/2,y+0.5); x+=w+3; }); }
 // the same, as text: panel and hover
 function stepMarksText(n){ const a=ANN.get(n.id)||{}; const out=[];
-  for(const m of (a.marks||[])) out.push(`<span class="mk mk-${esc(m.kind)}">${esc(m.kind)}</span>${m.value&&m.value!==m.kind?` ${esc(m.value)}`:``}`);
-  for(const q of (a.qc||[])) out.push(`<span class="mk mk-qc">✓ QC</span> ${esc(q.by)}${q.value?`: ${esc(q.value)}`:``}`);
+  for(const m of (a.marks||[])) out.push(`<span class="mk mk-${esc(m.as||"mark")}">${esc(m.kind)}</span>${m.value&&m.value!==m.kind?` ${esc(m.value)}`:``}`);
+  for(const q of (a.qc||[])) out.push(`<span class="mk mk-qc">✓ ${esc(q.label||"QC")}</span> ${esc(q.by)}${q.value?`: ${esc(q.value)}`:``}`);
   return out.length?`<div class="marks">${out.join("<br>")}</div>`:``; }
 function markStrip(ctx,n,r){
   const m=marksOf(n.id); if(!m.length) return;
@@ -1398,7 +1430,7 @@ function nodeDraw(ctx,n){ if(n.type==="note") return noteDraw(ctx,n); const sel=
   const rFix=focusR(n);
   // recorded only: dashed rim - the recorder saw it, nobody signed it
   // a branch the modeler abandoned (pmx not-followed) stays in the picture, but faded
-  const dropped=n.type==="foton"&&((ANN.get(n.id)||{}).marks||[]).some(m=>m.kind==="not followed"); if(dropped) ctx.globalAlpha=0.38;
+  const dropped=n.type==="foton"&&((ANN.get(n.id)||{}).marks||[]).some(m=>m.as==="dropped"); if(dropped) ctx.globalAlpha=0.38;
   if(n.type==="foton"){const r=rFix||(isLandmark(n)?RW*1.45:RW);ctx.beginPath();ctx.arc(n.x,n.y,r,0,7);ctx.fill();if(n.origin==="recorded")ctx.setLineDash([4,3]);ctx.stroke();ctx.setLineDash([]);}else{const w=RW*1.7;rrect(ctx,n.x-w/2,n.y-w/2,w,w,3);ctx.fill();ctx.stroke();}
   if(dropped) ctx.globalAlpha=1;
   markStrip(ctx,n,rFix||RW);
@@ -1521,8 +1553,8 @@ function openNode(id){ const p=$("#panel"); const gn=ex&&ex._byId&&ex._byId.get(
   const meta=isSrc?`<div class="kv">external input - referenced by content hash; not a signed record.</div>`
     :n.origin==="recorded"?`<div class="kv"><span class="badge vno" title="the recorder saw this step; no signed record has its outputs">recorded only - not signed</span></div>`
     :`<div class="kv">${origin?origin.trim()+"<br>":""}signer <code>${esc(n.signer||"?")}</code> <span class="badge ${n.verified?'vok':'vno'}">${n.verified?"✓ verified":n.pkgSigned?`signed by admitted package ${esc(n.pkgSigned)}${n.pkgChecked?", signature checked":""} (not a trust tier)`:n.untrusted?"signer not in the trusted keys":"unverified"}</span>${n.repro>1?` <span class="badge vok" title="distinct signers that produced this exact output (↻N)">↻${n.repro} reproduced</span>`:``}${n.signers&&n.signers.some(k=>k!==n.signer)?`<br>co-signed by ${n.signers.filter(k=>k!==n.signer).map(k=>`<code>${esc((G.nodes.find(x=>x.signer===k&&x.participant)||{}).participant||NAMES_ALL[k]||k)}</code>`).join(", ")} - the same work, re-run and signed on this one record`:``}</div>`;
-  const qOf=id=>QS.BUILTIN.find(q=>q.id===id);   // counts on the buttons - same questions the compass asks
-  const linN=n.type==="foton"?QS.countFor(G,qOf("inputs"),n.id):0, impN=n.type==="foton"?QS.countFor(G,qOf("impact"),n.id):0;
+  // counts on the buttons - the configuration's questions, the same the compass asks; none without them
+  const linN=n.type==="foton"&&question("inputs")?QS.countFor(G,question("inputs"),n.id):0, impN=n.type==="foton"&&question("impact")?QS.countFor(G,question("impact"),n.id):0;
   const PP=prof().panel, an=stepInfo(n);
   const title=(PP.title==="command"&&n.type==="foton")
     ?`<div class="cmd" title="the step's command">${esc(an.command)}</div>`
@@ -1644,7 +1676,7 @@ async function v3Load(host){
     if(!(host&&host.provides||[]).includes("graph@1")) throw new Error("this host does not provide graph@1");
     const r=await V3.bridge.request("graph@1", {});
     if(r&&r.graph){
-      SKETCH=r.sketch||null; DERIVED=r.derived||null; CONTRACTED=r.contracted||null; if(!CONTRACTED) VIEW="attested";
+      setSketch(r.sketch||SKETCH, r.sketch?"the host":null); DERIVED=r.derived||null; CONTRACTED=r.contracted||null; if(!CONTRACTED) VIEW="attested";
       GRAPH_PATH=null; renderPrebuilt(r.graph); return;
     }
     if(!r||!Array.isArray(r.records)) throw new Error("graph@1 answered neither {records} nor {graph}");

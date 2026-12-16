@@ -13,12 +13,36 @@
 
 const DESCRIPTION = /(^|[/#])description$/;
 const RATIONALE = /(^|[/#])hasRationale$/i;
-// model development (the pmx vocabulary, and the cockpit templates that follow it): which step is
-// a key / the base / the final model, which passed QC, and which step a step was developed from
 const lastSeg = (uri) => String(uri || "").split(/[/#]/).pop();
-const MARK = { "key-step": "key", "base-model": "base", "final-model": "final", "not-followed": "not followed" };
-const MARK_VALUE = { key: "key", base: "base", final: "final", "not-followed": "not followed" };
-const RELATION = { "parent-step": "based on", "based-on": "adapted from", "review-valid": "reviewed · valid", "review-invalid": "reviewed · not valid" };
+
+/**
+ * A view configuration's words for marks, step relations and objections (ADR-001 step 5b): nothing
+ * of a domain is built in. Keys are the last segment of a claim's predicate URI.
+ *
+ *   marks:      { "<pred>": "label" | {label, as} }   a claim with that predicate marks its steps
+ *               { "<pred>": {values: {"<value>": "label" | {label, as}}} }   the claim's value picks the mark
+ *   relations:  { "<pred>": "label" | {label, as} }   a claim about step A naming step B: an edge A -> B
+ *   objections: ["<word>", …]   a claim whose predicate has one of these as a hyphen-separated word objects
+ *
+ * `as` says how a viewer DRAWS it, from a fixed set the viewers know - marks: final, base, dropped
+ * (the step was not followed), qc (a passed check); relations: tree (developed from: parent above
+ * child), adapted, approves, rejects. A word without `as` is shown with its label and drawn plainly.
+ * kton's own terms are not here: description and rationale (ADR-005's describes template) and
+ * reproduces (SPEC §9) are protocol, read by the base as such.
+ */
+export function vocabulary(spec) {
+    const entry = (v) => (typeof v === "string" ? { label: v, as: "" } : { label: String((v && v.label) || ""), as: String((v && v.as) || "") });
+    const marks = new Map(), valued = new Map(), relations = new Map();
+    for (const [k, v] of Object.entries((spec && spec.marks) || {})) {
+        if (v && typeof v === "object" && v.values) valued.set(k, new Map(Object.entries(v.values).map(([x, e]) => [x, entry(e)])));
+        else marks.set(k, entry(v));
+    }
+    for (const [k, v] of Object.entries((spec && spec.relations) || {})) relations.set(k, entry(v));
+    const words = ((spec && spec.objections) || []).map((w) => String(w).replace(/[^a-z0-9]/gi, "")).filter(Boolean);
+    const objection = words.length ? new RegExp(`(^|-)(${words.join("|")})(-|$)`, "i") : null;
+    return { marks, valued, relations, objects: (role) => !!objection && objection.test(String(role || "")) };
+}
+const NONE = vocabulary({});
 const strip = (h) => String(h || "").replace(/^sha256:/, "").toLowerCase();
 
 function payloadOf(rec) {
@@ -53,10 +77,10 @@ export function verifiedRecords(G, records) {
 
 /**
  * annotations(G, records) -> Map(fotonNodeId -> {command, description, rationale, marks, qc})
- *   marks: [{kind:"key"|"base"|"final", value, by}]   qc: [{by, value}]
+ *   marks: [{kind: label, as, value, by}]   qc: [{by, value, label}]   (words from vocabulary(spec))
  * G is an indexed graph (byId, in). Latest claim wins when a step was described twice.
  */
-export function annotations(G, records) {
+export function annotations(G, records, vocab = NONE) {
     records = verifiedRecords(G, records);
     const out = new Map();
     const at = (id) => out.get(id) || out.set(id, {}).get(id);
@@ -84,10 +108,17 @@ export function annotations(G, records) {
         const pr = p.predicate || {}, uri = String((pr.predicate && pr.predicate.uri) || "");
         const value = pr.object && pr.object.value, seg = lastSeg(uri), by = String(pr.by || "").replace(/^CN=/, "");
         const steps = (p.subject || []).map((s) => nodeFor(s.digest && s.digest.sha256)).filter((t) => t && t.type === "foton");
-        // the same marks as a value of pmx/model-role (base | final | key | not-followed)
-        if (seg === "model-role" && MARK_VALUE[String(value)]) { for (const t of steps) (at(t.id).marks ??= []).push({ kind: MARK_VALUE[String(value)], value: "", by }); continue; }
-        if (MARK[seg]) { for (const t of steps) (at(t.id).marks ??= []).push({ kind: MARK[seg], value: value == null ? "" : String(value), by }); continue; }
-        if (seg === "qc-passed") { for (const t of steps) (at(t.id).qc ??= []).push({ by, value: value == null ? "" : String(value) }); continue; }
+        // a mark the configuration names, by the predicate or by its value; `as: qc` is a passed check
+        const picked = vocab.valued.has(seg) ? vocab.valued.get(seg).get(String(value)) : null;
+        const m = picked || vocab.marks.get(seg);
+        if (m) {
+            const v = (picked || value == null) ? "" : String(value);
+            for (const t of steps) {
+                if (m.as === "qc") (at(t.id).qc ??= []).push({ by, value: v, label: m.label });
+                else (at(t.id).marks ??= []).push({ kind: m.label, as: m.as, value: v, by });
+            }
+            continue;
+        }
         const field = DESCRIPTION.test(uri) ? "description" : RATIONALE.test(uri) ? "rationale" : null;
         if (!field || value == null) continue;
         for (const t of steps) {
@@ -105,7 +136,7 @@ export function annotations(G, records) {
  * between the two; a view that hides claim boxes would lose the relation without this.
  * Both reference forms: `{"parent-step": {"hash": "sha256:…"}}` and `{"parent-step": "sha256:…"}`.
  */
-export function relationEdges(G, records) {
+export function relationEdges(G, records, vocab = NONE) {
     records = verifiedRecords(G, records);
     const out = [], seen = new Set();
     const nodeFor = (h) => { h = strip(h); for (const len of [32, 16, h.length]) { const n = G.byId.get(h.slice(0, len)); if (n) return n; } return null; };
@@ -128,11 +159,12 @@ export function relationEdges(G, records) {
                 if (!to || to.type !== "foton" || to.id === cand.id) continue;
                 const k = cand.id + "\0" + to.id + "\0" + kind;
                 if (seen.has(k)) continue; seen.add(k);
-                out.push({ from: cand.id, to: to.id, kind, label: "reproduces · " + level, claim: c.id, by: String(pr.by || "").replace(/^CN=/, ""), why: String(pr.why || ""), step: true });
+                out.push({ from: cand.id, to: to.id, kind, as: "reproduces", label: "reproduces · " + level, claim: c.id, by: String(pr.by || "").replace(/^CN=/, ""), why: String(pr.why || ""), step: true });
             }
             continue;
         }
-        if (!RELATION[kind]) continue;
+        const rel = vocab.relations.get(kind);
+        if (!rel) continue;
         const o = pr.object && pr.object[kind], ref = typeof o === "string" ? o : o && o.hash;
         const to = ref && nodeFor(ref);
         if (!to || to.type !== "foton") continue;
@@ -141,7 +173,7 @@ export function relationEdges(G, records) {
             if (!from || from.type !== "foton" || from.id === to.id) continue;
             const k = from.id + "\0" + to.id + "\0" + kind;
             if (seen.has(k)) continue; seen.add(k);
-            out.push({ from: from.id, to: to.id, kind, label: RELATION[kind], claim: c.id, by: String(pr.by || "").replace(/^CN=/, ""), why: String(pr.why || ""), step: true });
+            out.push({ from: from.id, to: to.id, kind, as: rel.as, label: rel.label || kind, claim: c.id, by: String(pr.by || "").replace(/^CN=/, ""), why: String(pr.why || ""), step: true });
         }
     }
     return out;
