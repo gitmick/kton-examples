@@ -118,7 +118,7 @@
     }
   },
   "handover": {
-    "v3": "a frame with no data address: kton:ready, then kton:request {cap: 'graph@1'} after the first kton:set (core/leaf.js pattern; tests/shell/leaf.html plays the host)",
+    "v3": "a frame with no data address: kton:ready, then kton:request {cap: 'graph@1'} after the first kton:set (base/compose/leaf.js pattern; tests/shell/leaf.html plays the host)",
     "static": "?union=<url>[,<url>…] with sibling keys.json and names.json, ?packages=<url> (admitted packages' build keys; beside cockpit show's /data/union.json it is found by itself), ?graph=<url>, ?select=<endpoint>: the open-web pages"
   }
 }

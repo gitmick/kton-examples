@@ -1,8 +1,8 @@
 {
   "foton": {
     "file": "kton-foton.wasm",
-    "bytes": 3452037,
-    "gzip": 977638,
+    "bytes": 3451846,
+    "gzip": 977613,
     "exports": [
       "plktBuildFoton",
       "plktSealFoton",
@@ -11,8 +11,8 @@
   },
   "full": {
     "file": "kton-full.wasm",
-    "bytes": 3651436,
-    "gzip": 1026690,
+    "bytes": 3650406,
+    "gzip": 1026541,
     "exports": [
       "plktBuildGraph",
       "plktSha256Init",
@@ -28,16 +28,16 @@
   },
   "graph": {
     "file": "kton-graph.wasm",
-    "bytes": 3519269,
-    "gzip": 995082,
+    "bytes": 3518249,
+    "gzip": 994999,
     "exports": [
       "plktBuildGraph"
     ]
   },
   "reader": {
     "file": "kton-reader.wasm",
-    "bytes": 3525286,
-    "gzip": 996964,
+    "bytes": 3524260,
+    "gzip": 997030,
     "exports": [
       "plktBuildGraph",
       "plktSha256Init",
@@ -47,8 +47,8 @@
   },
   "verify": {
     "file": "kton-verify.wasm",
-    "bytes": 1687885,
-    "gzip": 498634,
+    "bytes": 1687818,
+    "gzip": 498589,
     "exports": [
       "plktSha256Init",
       "plktSha256Update",

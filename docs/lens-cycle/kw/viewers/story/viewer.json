@@ -1,0 +1,16 @@
+{
+  "viewer": "kton-web/story",
+  "title": "Story",
+  "about": "The story of one file: the steps it rests on, each as a card with its signed description (the rationale folded), who signed and who reran it with the same bytes (↻N), an image preview, and what others said about it. Made from (by hash) runs between the cards; based on (versions) stacks behind a card. Readable on a phone. What the lens opens.",
+  "entry": "viewers/story/index.html",
+  "frame": "page",
+  "module": null,
+  "requires": ["graph@1"],
+  "data": {
+    "graph@1": { "args": {}, "answer": "{records, keys, names}: union(s), keys and names by URL (?union=…&keys=…&names=…, each may repeat or be comma-separated); verified here by the kernel wasm" }
+  },
+  "files": "its own pinned runtime/wasm/ (manifest.json, kton-full.wasm), fetched from the viewer's origin; image previews from each file's recorded locator",
+  "accepts": {
+    "focus": { "type": "hash", "about": "the file (sha256 of its bytes) or the step (foton id) whose story to tell; without it, the first image result" }
+  }
+}

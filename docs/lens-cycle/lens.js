@@ -14,8 +14,10 @@
  *
  * Badge states (a plot with NO badge is simply unknown to your planktons - the page stays clean):
  *   green  ring - verified here (signature re-checked) AND your bytes are the recorded bytes
- *   amber  ring - known & content matches, but this browser can't do Ed25519 (open to verify)
- *   grey   ring - known by hash, shown without a key to verify against
+ *   amber  ring - known, but not checked here: no key for its signer in keys.json, this browser can't
+ *                 do Ed25519, or the page gave a hash (data-kton="sha256:…") rather than the bytes, so
+ *                 the content was not compared either (open to verify)
+ *   grey   ring - known by hash, but the signature did not verify against the signer's key
  *   ↻N counter - reproduced: N distinct signers produced these exact bytes (the more, the stronger the corroboration)
  */
 (function () {
@@ -56,7 +58,11 @@
   function distinctSigners(list) { var s = {}; (list || []).forEach(function (e) { var sg = e.rec.envelope && e.rec.envelope.signatures && e.rec.envelope.signatures[0] && e.rec.envelope.signatures[0].keyid; if (sg) s[sg] = 1; }); return Object.keys(s).length; }
   function sigOf(rec) { return rec && rec.envelope && rec.envelope.signatures && rec.envelope.signatures[0] && rec.envelope.signatures[0].keyid; }
   // is this record a `reproduces` claim? (predicate IRI lives at payload.predicate.predicate.uri; also accept a bare string)
-  function isReproduces(rec) { try { var p = JSON.parse(atob(rec.envelope.payload)); var pr = p && p.predicate && p.predicate.predicate; return /reproduc/i.test(String((pr && (pr.uri || pr)) || "")); } catch (e) { return false; } }
+  // kton SPEC §9's reader rule: a reproduces claim without its level, or at L1 without its normalizer, is
+  // ill-formed and does not count as a reproduction
+  function fieldOf(o, k) { var v = o && o[k]; return v && typeof v === "object" ? (v.value || v.id || v.hash || "") : (v || ""); }
+  function isReproduces(rec) { try { var p = JSON.parse(atob(rec.envelope.payload)); var pr = p && p.predicate && p.predicate.predicate; if (!/reproduc/i.test(String((pr && (pr.uri || pr)) || ""))) return false;
+    var obj = p.predicate.object || {}, lv = String(fieldOf(obj, "level")); return lv === "L0" || lv === "L2" || (lv === "L1" && !!fieldOf(obj, "normalizer")); } catch (e) { return false; } }
   // Distinct signers who VOUCH for these exact bytes. A foton is IMMUTABLE: an identical rerun dedups to
   // ONE object, so corroboration is NOT producer-foton multiplicity - it is counted at the ATTESTATION
   // layer. An attester is (a) the author of a producing foton, or (b) the signer of a `reproduces` claim

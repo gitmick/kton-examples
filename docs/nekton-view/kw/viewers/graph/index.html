@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>kton · graph viewer</title>
-<link rel="icon" type="image/png" href="../../core/logo.png">
-<link rel="stylesheet" href="../../core/kton.css">
+<link rel="icon" type="image/png" href="../../base/style/logo.png">
+<link rel="stylesheet" href="../../base/style/kton.css">
 <style>
   /* surface, chrome + the teal accent come from kton.css (this page locks data-theme=dark). Only the
      graph's data-visualisation palette stays local, where the hues carry meaning (foton/claim/edge kinds). */
@@ -170,7 +170,7 @@
   .btn{display:inline-block;cursor:pointer;border:1px solid var(--line);border-radius:9px;padding:8px 16px;font-size:13px;color:var(--accent);background:var(--card,transparent)} .btn:hover{border-color:var(--accent)}
   #trust{width:min(52ch,92%);padding:7px 11px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--fg);font-size:12.5px}
   #dropmsg{margin-top:14px;color:var(--dim);font-size:12.5px;min-height:1.2em}
-  /* view profiles (core/profile.js): body.no-<piece> hides that piece; the canvas measures what is left */
+  /* view profiles (base/graph/profile.js): body.no-<piece> hides that piece; the canvas measures what is left */
   body.no-header header{display:none} body.no-stats #stats{display:none} body.no-controls #controls{display:none}
   body.no-legend #legend{display:none} body.no-hint #hint{display:none}
   body.no-controls .legend{left:12px}
@@ -188,7 +188,7 @@
 </head>
 <body>
 <header>
-  <div class="titlerow"><img src="../../core/logo.png" alt="kton"><h1>kton <small>· graph viewer</small></h1><span id="about" title="what is this?"><span class="ic">i</span>about</span><span id="gear" title="settings">⚙</span></div>
+  <div class="titlerow"><img src="../../base/style/logo.png" alt="kton"><h1>kton <small>· graph viewer</small></h1><span id="about" title="what is this?"><span class="ic">i</span>about</span><span id="gear" title="settings">⚙</span></div>
   <div id="settings" style="display:none"></div>
   <div class="story" id="story">A provenance graph, assembled in your browser from one or more <b>plankton</b>/<b>nekton</b> registries (federated by content hash). Round nodes are <b>fotons</b> (recorded computations), squares are <b>claims</b> (signed statements about them); edges are lineage (<b>builds-on</b>) and attestation (<b>about</b>, <b>reproduces</b>, <b>reviewed-by</b>). Every node's <b>signature is re-verified here</b> (WASM, Ed25519/DSSE) against the registry's published keys - the <i>record-authentic</i> tier. Click a record to walk its pedigree; click a <b>file</b> to preview its bytes, re-hashed on the spot to confirm they match. Verify with a non-kton tool: <a href="https://github.com/gitmick/kton-examples/blob/main/examples/13-foreign-verify/README.md">kton example 13</a>; re-derive the bytes: <a href="https://github.com/gitmick/kton-examples/blob/main/examples/03-reproduce/README.md">example 03</a>. <b>Esc</b> or browser <b>Back</b> returns to the overview.</div>
   <div id="stats"></div>

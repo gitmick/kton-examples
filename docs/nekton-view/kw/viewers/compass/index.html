@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>kton · Kompass</title>
-<link rel="icon" type="image/png" href="../../core/logo.png">
+<link rel="icon" type="image/png" href="../../base/style/logo.png">
 <!-- no web fonts: a viewer loads nothing from outside its pinned files (a host CSP refuses it anyway);
      the font stacks below fall back to local and system fonts -->
 <link rel="stylesheet" href="compass.css">
@@ -62,7 +62,7 @@
 </head>
 <body class="cp" data-theme="light">
 <header class="bar">
-  <img src="../../core/logo.png" alt="">
+  <img src="../../base/style/logo.png" alt="">
   <strong>Kompass</strong>
   <span class="sub">vier Richtungen an jedem Knoten</span>
   <select id="fixture" title="Fixture">
@@ -87,17 +87,17 @@
 
 <script type="module">
 import { loadKton } from "../../runtime/kton.js";
-import { loadConfig } from "../../core/config.js";
-import { termsFromUnion } from "../../core/terms.js";
+import { loadConfig } from "../../base/graph/config.js";
+import { termsFromUnion } from "../../base/graph/terms.js";
 import { mountCompass } from "./compass.js";
 import { binding } from "./binding-kton.js";
-import { readState, writeState, linkTo, regUrls, modeFromDepth, depthFromMode } from "../../core/viewstate.js";
-import { recordsFromText } from "../../core/registry.js";
-import { hostBridge } from "../../core/host.js";
-import { wantsV3, leafBridge } from "../../core/leaf.js";
-import { indexGraph } from "../../core/nav.js";
-import { catalogue, ask, countFor } from "../../core/questions.js";
-import { catalogue as groupings, makeKey } from "../../core/grouping.js";
+import { readState, writeState, linkTo, regUrls, modeFromDepth, depthFromMode } from "../../base/graph/viewstate.js";
+import { recordsFromText } from "../../base/source/registry.js";
+import { hostBridge } from "../../base/compose/host.js";
+import { wantsV3, leafBridge } from "../../base/compose/leaf.js";
+import { indexGraph } from "../../base/graph/nav.js";
+import { catalogue, ask, countFor } from "../../base/graph/questions.js";
+import { catalogue as groupings, makeKey } from "../../base/graph/grouping.js";
 
 // Everything the compass knows about this domain arrives from a sketch: which relations exist,
 // what they are called, how they group, which perspectives there are. SPEC §7.1 says a kernel
@@ -128,7 +128,7 @@ function applyGrouping(id) {
  * the address bar. What it asks for and cannot have comes back as a refusal, by name: a host that
  * believes it steered while the reader sees something else is worse off than one that was told no.
  */
-// In a frame with no ?union= the compass is a block (C1.5 v3, core/leaf.js): its graph is a graph@1
+// In a frame with no ?union= the compass is a block (C1.5 v3, base/compose/leaf.js): its graph is a graph@1
 // answer in the records form {records, keys, names} - it builds and verifies with its own wasm and reads
 // the predicate terms from the same records, so a graph built elsewhere ({graph}) is not enough.
 const V3 = wantsV3(["union"]);
@@ -314,7 +314,7 @@ $("#facetbar").addEventListener("click", (e) => {
 });
 
 /**
- * The named questions, from core/questions.js - the same five the graph viewer has had all along.
+ * The named questions, from base/graph/questions.js - the same five the graph viewer has had all along.
  * A depth number is not a question anyone asks; "woraus wurde das gebaut" is. So the buttons are
  * the primary way in and the depth stepper stays for finer control underneath.
  *
